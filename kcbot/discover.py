@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import os
 import json
 import re
 from typing import Literal
@@ -111,6 +112,9 @@ def issue_body(date: str, groups: list[tuple[Topic, list[tuple[sources.Candidate
                          "topic": c.topic, "source": c.source})
     if spend:
         lines.append(f"<sub>Claude API spend: {spend}</sub>")
+    owner = os.environ.get("GITHUB_REPOSITORY", "/").split("/")[0]
+    if owner:
+        lines.append(f"\ncc @{owner}")  # a mention guarantees a push notification on GitHub Mobile
     blob = base64.b64encode(json.dumps(data).encode()).decode()
     lines.append(f"<!-- kc-data:{blob} -->")
     return "\n".join(lines)
