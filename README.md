@@ -7,6 +7,7 @@ A curated, AI-readable knowledge base of repos, papers, posts and videos, plus t
   a summary, key takeaways, a "For Claude Code" section, and the transcript or full text.
 - **Contribute:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Use it from Claude Code:** see [docs/claude-global-rule.md](docs/claude-global-rule.md).
+- **Save from your iPhone:** share any link to the bot, see [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
 
 ## How the daily bot works
 
@@ -35,12 +36,15 @@ A curated, AI-readable knowledge base of repos, papers, posts and videos, plus t
    | `arxiv` | newest papers matching the keywords | (none) | nothing |
    | `hf_papers` | Hugging Face Daily Papers, the papers people are upvoting | likes (upvotes) | nothing |
    | `youtube` | videos (YouTube Data API) | views, likes, comments | `YOUTUBE_API_KEY` |
-   | `web_search` | blog posts, talks and sites (Claude web search) | (none) | uses budget |
+   | `web_search` | blog posts, talks and sites (Claude web search), optionally only the topic's `sites` | (none) | uses budget |
+   | `rss` | new entries from the topic's own `feeds` (blogs, lab blogs, news sites, Substack) | (none) | nothing |
+   | `news` | industry news (Google News search) | (none) | nothing |
+   | `x` | X posts, optionally only from the topic's `accounts`; links inside posts become the item | likes, reposts, comments, views | `X_BEARER_TOKEN` (pay-per-use) |
    | `instagram` | hashtag top + recent media (official Graph API) | likes, comments | `IG_ACCESS_TOKEN`, `IG_USER_ID` |
    | `tiktok` | not connected yet | | |
 
 2. **Filter by the topic's criteria.** Numeric thresholds (`min_views`, `min_likes`, `min_comments`,
-   `min_stars`, `min_points`), a time window (`window_hours`), and `match: any|all`. A metric a source
+   `min_reposts`, `min_stars`, `min_points`), a time window (`window_hours`), and `match: any|all`. A metric a source
    doesn't provide is not checked. Paper topics can also list `institutions`; a paper is kept only when an
    author's affiliation (from arXiv's HTML version or the Hugging Face organization) matches. Anything already
    saved, proposed or rejected (`state/seen.json`) is dropped.
@@ -74,6 +78,7 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `ANTHROPIC_API_KEY` | yes | From console.anthropic.com → API keys |
 | `FORK_TOKEN` | for forking | A classic personal access token with the `public_repo` scope (GitHub → Settings → Developer settings → Tokens (classic)). Without it, repo notes are still written, just without a fork. |
 | `YOUTUBE_API_KEY` | optional | YouTube Data API v3 key from Google Cloud Console, enables the YouTube source |
+| `X_BEARER_TOKEN` | optional | X API bearer token, enables the `x` source. X bills per post read |
 | `IG_ACCESS_TOKEN`, `IG_USER_ID` | optional | Instagram Graph API token and your Instagram Business/Creator account id, enables the `instagram` source (30 hashtags per 7 days, likes but no views) |
 
 Then add your topics and run **Actions → Daily discover → Run workflow** once to test.
@@ -81,9 +86,20 @@ Then add your topics and run **Actions → Daily discover → Run workflow** onc
 ## Topics and budget
 
 Global settings are in [`config.yaml`](config.yaml): `daily_count`, `lookback_days`, your `profile`, and
-`budget.daily_cap_eur` (default **€1.00 per day**). Each topic is one file in [`topics/`](topics). Three
-examples are included: `llm-agents.yaml`, `llm-agent-papers.yaml` (hot agent/LLM papers from a list of
-well-known institutions) and `bachata.yaml`.
+`budget.daily_cap_eur` (default **€1.00 per day**). Each topic is one file in [`topics/`](topics) and has
+full freedom over where to look and what counts as good:
+
+| Key | Meaning |
+|---|---|
+| `keywords` | search terms / hashtags |
+| `sources` | any of `github hackernews arxiv hf_papers youtube web_search rss news x instagram tiktok` |
+| `feeds`, `sites`, `accounts`, `institutions` | source-specific lists (RSS feeds, web-search domains, X handles, paper affiliations) |
+| `criteria` | `window_hours`, `min_views`, `min_likes`, `min_comments`, `min_reposts`, `min_stars`, `min_points`, `match: any\|all` |
+| `ranking` | in your words, what makes an item great for this topic |
+| `picks`, `budget_eur`, `enabled` | picks per day, the topic's own daily cap, on/off |
+
+Examples included: `llm-agents.yaml` (repos and posts), `llm-agent-papers.yaml` (hot agent/LLM papers
+from well-known institutions), `ai-industry-news.yaml` (blogs, news and X) and `bachata.yaml` (videos).
 
 The bot asks you for a topic's settings in three ways:
 - **GitHub:** Issues → New issue → **New topic**. It's a form for keywords, sources, time window, views,

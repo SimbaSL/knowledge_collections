@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass, field
@@ -55,7 +56,7 @@ def passes(c: Candidate, crit: Criteria, now: dt.datetime | None = None) -> bool
     return any(checks) if crit.match == "any" else all(checks)
 
 
-def _since(days: int) -> dt.datetime:
+def _since(days: float) -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
 
 
@@ -204,12 +205,112 @@ def instagram(query: str, topic: str, days: int, limit: int = 50) -> list[Candid
     return out
 
 
+def _feed_time(entry) -> str:
+    for key in ("published_parsed", "updated_parsed"):
+        t = entry.get(key)
+        if t:
+            return dt.datetime(*t[:6], tzinfo=dt.timezone.utc).isoformat()
+    return ""
+
+
+def _keyword_hit(text: str, queries: list[str]) -> bool:
+    low = text.lower()
+    return any(q.lower() in low for q in queries)
+
+
+def rss(t: Topic, days: int) -> list[Candidate]:
+    """Posts from the topic's own RSS/Atom feeds (blogs, lab blogs, news sites, Substack, YouTube channels).
+
+    With `keywords` set, only entries mentioning one of them are kept; a topic made only of feeds
+    can leave keywords empty to take everything.
+    """
+    import feedparser
+
+    since = _since(days)
+    out = []
+    for url in t.feeds:
+        try:
+            r = httpx.get(url, headers=UA, timeout=30, follow_redirects=True)
+            r.raise_for_status()
+        except httpx.HTTPError as e:
+            print(f"[warn] feed {url}: {e}", file=sys.stderr)
+            continue
+        feed = feedparser.parse(r.content)
+        site = feed.feed.get("title", "")
+        for e in feed.entries[:50]:
+            link, published = e.get("link"), _feed_time(e)
+            if not link:
+                continue
+            if published and dt.datetime.fromisoformat(published) < since:
+                continue
+            summary = re.sub(r"<[^>]+>", " ", e.get("summary", ""))
+            if t.keywords and not _keyword_hit(f"{e.get('title', '')} {summary}", t.keywords):
+                continue
+            out.append(Candidate(title=e.get("title") or link, url=link, type=guess_type(link), source="rss",
+                                 snippet=" ".join(summary.split())[:400], topic=t.name,
+                                 meta={"site": site} if site else {}, published=published))
+    return out
+
+
+def news(query: str, topic: str, days: int, limit: int = 20) -> list[Candidate]:
+    """Industry news via Google News RSS search."""
+    import feedparser
+
+    r = httpx.get("https://news.google.com/rss/search", headers=UA, timeout=30, params={
+        "q": f"{query} when:{max(1, days)}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    r.raise_for_status()
+    out = []
+    for e in feedparser.parse(r.content).entries[:limit]:
+        src = (e.get("source") or {}).get("title", "")
+        out.append(Candidate(title=e.get("title", ""), url=e.get("link", ""), type="post", source="news",
+                             topic=topic, meta={"site": src} if src else {}, published=_feed_time(e)))
+    return [c for c in out if c.url]
+
+
+def x_posts(t: Topic, days: int, limit: int = 50) -> list[Candidate]:
+    """X (Twitter) recent search, API v2. Pay-per-use: needs X_BEARER_TOKEN, costs per post read.
+
+    If a post links to an article, the article becomes the candidate (the post is kept in meta).
+    """
+    token = os.environ.get("X_BEARER_TOKEN")
+    if not token:
+        return []
+    terms = " OR ".join(f'"{k}"' if " " in k else k for k in t.queries)
+    query = f"({terms})" + (" (" + " OR ".join(f"from:{a}" for a in t.accounts) + ")" if t.accounts else "")
+    query += " -is:retweet -is:reply lang:en"
+    r = httpx.get("https://api.x.com/2/tweets/search/recent", timeout=30,
+                  headers={"Authorization": f"Bearer {token}"},
+                  params={"query": query, "max_results": min(100, max(10, limit)),
+                          "start_time": max(_since(days), _since(6.9)).isoformat().replace("+00:00", "Z"),
+                          "tweet.fields": "public_metrics,created_at,entities", "expansions": "author_id",
+                          "user.fields": "username"})
+    r.raise_for_status()
+    js = r.json()
+    users = {u["id"]: u["username"] for u in (js.get("includes") or {}).get("users", [])}
+    out = []
+    for tw in js.get("data", []):
+        handle = users.get(tw.get("author_id"), "i")
+        post_url = f"https://x.com/{handle}/status/{tw['id']}"
+        links = [u.get("expanded_url", "") for u in (tw.get("entities") or {}).get("urls", [])]
+        links = [u for u in links if u and "x.com/" not in u and "twitter.com/" not in u]
+        m = tw.get("public_metrics") or {}
+        out.append(Candidate(
+            title=f"@{handle}: {tw.get('text', '')[:80]}", url=links[0] if links else post_url,
+            type=guess_type(links[0]) if links else "post", source="x", snippet=tw.get("text", "")[:400],
+            topic=t.name, meta={"post": post_url, "author": f"@{handle}"},
+            metrics={"likes": m.get("like_count"), "reposts": m.get("retweet_count"),
+                     "comments": m.get("reply_count"), "views": m.get("impression_count")},
+            published=tw.get("created_at", "")))
+    return out
+
+
 def tiktok(query: str, topic: str, days: int, limit: int = 30) -> list[Candidate]:
     """Placeholder until a TikTok data provider is chosen; returns nothing."""
     return []
 
 
-def web_search(topic: str, queries: list[str], days: int, profile: str) -> list[Candidate]:
+def web_search(topic: str, queries: list[str], days: int, profile: str, sites: list[str] | None = None
+               ) -> list[Candidate]:
     system = "You find high-signal technical resources for a researcher. Answer with a JSON array only, at the end."
     prompt = (
         f"Topic: {topic}\nSearch terms: {', '.join(queries)}\nReader: {profile}\n\n"
@@ -219,7 +320,7 @@ def web_search(topic: str, queries: list[str], days: int, profile: str) -> list[
         f'"title", "url", "type" (one of "post", "video", "repo", "paper"), "snippet" (one sentence on why it is useful).'
     )
     out = []
-    for d in llm.web_search_json(system, prompt):
+    for d in llm.web_search_json(system, prompt, allowed_domains=sites or None):
         url = str(d.get("url", "")).strip()
         if not url.startswith("http"):
             continue
@@ -240,8 +341,11 @@ def guess_type(url: str) -> str:
     return "post"
 
 
+# Sources searched once per keyword.
 FETCHERS = {"github": github_repos, "hackernews": hackernews, "arxiv": arxiv, "hf_papers": papers.hf_daily_papers,
-            "youtube": youtube, "instagram": instagram, "tiktok": tiktok}
+            "youtube": youtube, "news": news, "instagram": instagram, "tiktok": tiktok}
+# Sources that read the topic's own settings (feeds, accounts).
+TOPIC_FETCHERS = {"rss": rss, "x": x_posts}
 
 
 def window_days(cfg: Config, t: Topic) -> int:
@@ -255,6 +359,12 @@ def collect_topic(cfg: Config, t: Topic) -> list[Candidate]:
     days = window_days(cfg, t)
     out: list[Candidate] = []
     for name in t.sources:
+        if name in TOPIC_FETCHERS:
+            try:
+                out.extend(TOPIC_FETCHERS[name](t, days))
+            except Exception as e:
+                print(f"[warn] {name} failed for {t.name!r}: {e}", file=sys.stderr)
+            continue
         fn = FETCHERS.get(name)
         if fn is None:
             continue
@@ -265,7 +375,7 @@ def collect_topic(cfg: Config, t: Topic) -> list[Candidate]:
                 print(f"[warn] {name} failed for {q!r}: {e}", file=sys.stderr)
     if "web_search" in t.sources:
         try:
-            out.extend(web_search(t.name, t.queries, days, cfg.profile + "\n" + t.ranking))
+            out.extend(web_search(t.name, t.queries, days, cfg.profile + "\n" + t.ranking, t.sites))
         except Exception as e:
             print(f"[warn] web_search failed for {t.name!r}: {e}", file=sys.stderr)
     kept = [c for c in out if passes(c, t.criteria)]

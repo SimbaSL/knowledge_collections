@@ -27,8 +27,26 @@ body:
         - label: hf_papers
         - label: youtube
         - label: web_search
+        - label: rss
+        - label: news
+        - label: x
         - label: instagram
         - label: tiktok
+  - type: textarea
+    attributes:
+      label: RSS feeds
+      description: For the rss source. Blog, lab or news-site feed URLs, one per line
+      placeholder: |
+        https://openai.com/news/rss.xml
+        https://simonwillison.net/atom/everything/
+  - type: textarea
+    attributes:
+      label: Websites to search
+      description: For web_search. Only search these domains (one per line). Blank = whole web
+  - type: textarea
+    attributes:
+      label: X accounts
+      description: For the x source. Only posts from these @handles (one per line). Blank = anyone
   - type: input
     attributes:
       label: Time window (hours)
@@ -41,6 +59,10 @@ body:
     attributes:
       label: Minimum likes
       placeholder: "10000"
+  - type: input
+    attributes:
+      label: Minimum reposts
+      description: X reposts
   - type: input
     attributes:
       label: Minimum GitHub stars

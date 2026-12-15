@@ -1,0 +1,28 @@
+# Example: research and industry news from websites, blogs and X.
+name: AI industry news
+keywords: [LLM, AI agents, foundation model, OpenAI, Anthropic, Google DeepMind]
+sources: [rss, news, web_search, x]
+feeds:                   # rss: blogs and news sites you trust
+  - https://openai.com/news/rss.xml
+  - https://huggingface.co/blog/feed.xml
+  - https://simonwillison.net/atom/everything/
+  - https://www.interconnects.ai/feed
+sites:                   # web_search: only these sites
+  - anthropic.com
+  - deepmind.google
+  - ai.meta.com
+  - techcrunch.com
+  - theverge.com
+accounts:                # x: only these accounts (needs X_BEARER_TOKEN; pay-per-use)
+  - karpathy
+  - AnthropicAI
+  - OpenAI
+  - GoogleDeepMind
+criteria:
+  window_hours: 48
+  min_likes: 500         # applies to X posts; feeds and news have no metrics and are not filtered on it
+ranking: >
+  Launches, research results and business moves that change what an AI engineer should build or use.
+  Skip opinion pieces, funding gossip and rewrites of the same story.
+picks: 3
+budget_eur: 0.25

@@ -23,11 +23,12 @@ REVIEW_LABEL = "daily-picks"
 TYPE_DIRS = {"repo": "repos", "video": "videos", "post": "posts", "paper": "papers"}
 
 # Every source the bot knows. Topics pick from these.
-ALL_SOURCES = ("github", "hackernews", "arxiv", "hf_papers", "youtube", "web_search", "instagram", "tiktok")
+ALL_SOURCES = ("github", "hackernews", "arxiv", "hf_papers", "youtube", "web_search", "rss", "news", "x",
+               "instagram", "tiktok")
 DEFAULT_SOURCES = ["github", "hackernews", "arxiv", "youtube", "web_search"]
 
 # Numeric criteria a topic can set. A candidate missing a metric is not filtered on it.
-CRITERIA_KEYS = ("min_views", "min_likes", "min_comments", "min_stars", "min_points")
+CRITERIA_KEYS = ("min_views", "min_likes", "min_comments", "min_reposts", "min_stars", "min_points")
 
 
 @dataclass
@@ -36,6 +37,7 @@ class Criteria:
     min_views: int | None = None
     min_likes: int | None = None
     min_comments: int | None = None
+    min_reposts: int | None = None
     min_stars: int | None = None
     min_points: int | None = None
     match: str = "any"  # "any": passing one threshold is enough; "all": must pass every one it has data for
@@ -68,6 +70,9 @@ class Topic:
     picks: int | None = None  # how many daily picks this topic gets (default: share of daily_count)
     budget_eur: float | None = None  # optional per-topic daily cap (inside the global cap)
     institutions: list[str] = field(default_factory=list)  # papers: keep only these affiliations
+    feeds: list[str] = field(default_factory=list)  # rss: RSS/Atom feed URLs (blogs, news sites, Substack)
+    sites: list[str] = field(default_factory=list)  # web_search: only search these domains
+    accounts: list[str] = field(default_factory=list)  # x: only posts from these @handles
     enabled: bool = True
     path: Path | None = None
 
@@ -91,6 +96,9 @@ class Topic:
             picks=int(d["picks"]) if d.get("picks") else None,
             budget_eur=float(d["budget_eur"]) if d.get("budget_eur") is not None else None,
             institutions=[str(i) for i in d.get("institutions") or []],
+            feeds=[str(i) for i in d.get("feeds") or []],
+            sites=[str(i) for i in d.get("sites") or []],
+            accounts=[str(i).lstrip("@") for i in d.get("accounts") or []],
             enabled=bool(d.get("enabled", True)),
             path=path,
         )
@@ -105,8 +113,9 @@ class Topic:
             d["picks"] = self.picks
         if self.budget_eur is not None:
             d["budget_eur"] = self.budget_eur
-        if self.institutions:
-            d["institutions"] = self.institutions
+        for key in ("institutions", "feeds", "sites", "accounts"):
+            if getattr(self, key):
+                d[key] = getattr(self, key)
         if not self.enabled:
             d["enabled"] = False
         return d
@@ -127,6 +136,12 @@ class Topic:
             bits.append(f"budget: €{self.budget_eur:.2f}")
         if self.institutions:
             bits.append(f"institutions: {len(self.institutions)} allowed")
+        if self.feeds:
+            bits.append(f"feeds: {len(self.feeds)}")
+        if self.sites:
+            bits.append(f"sites: {', '.join(self.sites[:4])}{'…' if len(self.sites) > 4 else ''}")
+        if self.accounts:
+            bits.append(f"X accounts: {len(self.accounts)}")
         return " · ".join(bits)
 
 

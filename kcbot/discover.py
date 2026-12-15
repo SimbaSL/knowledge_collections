@@ -109,7 +109,7 @@ def issue_body(date: str, groups: list[tuple[Topic, list[tuple[sources.Candidate
             lines.append(f"{p.why}  ")
             lines.append(f"_Tags: {', '.join(p.tags)}_\n")
             data.append({"n": n, "url": c.url, "title": c.title, "type": p.type, "why": p.why, "tags": p.tags,
-                         "topic": c.topic, "source": c.source})
+                         "topic": c.topic, "source": c.source, "snippet": c.snippet[:500]})
     if spend:
         lines.append(f"<sub>Claude API spend: {spend}</sub>")
     owner = os.environ.get("GITHUB_REPOSITORY", "/").split("/")[0]

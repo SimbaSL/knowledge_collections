@@ -27,6 +27,7 @@ class Item:
     why: str = ""  # reason from the daily pick, or from /add
     tags: list[str] = field(default_factory=list)
     source: str = "manual"
+    snippet: str = ""  # text known from discovery (e.g. an X post); used when the page can't be fetched
 
 
 # ---------- schemas Claude fills in ----------
@@ -243,6 +244,8 @@ def fetch_text(url: str) -> tuple[str, str]:
 
     if "arxiv.org/pdf/" in url:
         url = url.replace("/pdf/", "/abs/").removesuffix(".pdf")
+    if re.match(r"https?://(www\.)?(x|twitter)\.com/[^/]+/status/", url):
+        return x_post_text(url)
     try:
         r = httpx.get(url, headers=UA, timeout=60, follow_redirects=True)
         r.raise_for_status()
@@ -256,8 +259,22 @@ def fetch_text(url: str) -> tuple[str, str]:
     return (meta.title if meta and meta.title else ""), text
 
 
+def x_post_text(url: str) -> tuple[str, str]:
+    """Text of a public X post via the free oEmbed endpoint (x.com pages need JavaScript)."""
+    try:
+        r = httpx.get("https://publish.twitter.com/oembed", params={"url": url, "omit_script": "1"},
+                      headers=UA, timeout=30)
+        r.raise_for_status()
+        js = r.json()
+    except (httpx.HTTPError, ValueError):
+        return "", ""
+    text = " ".join(re.sub(r"<[^>]+>", " ", js.get("html", "")).split())
+    return f"{js.get('author_name', 'X')} on X", text
+
+
 def process_post(item: Item) -> Path:
     title, text = fetch_text(item.url)
+    text = text or item.snippet
     title = title or item.title or item.url
     material, clipped = _clip(text)
     prompt = (

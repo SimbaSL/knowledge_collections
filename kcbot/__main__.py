@@ -130,7 +130,7 @@ def cmd_comment() -> None:
             return
         chosen = [d for d in data if d["n"] in args]
         items = [Item(url=d["url"], type=d["type"], title=d["title"], why=d["why"], tags=d["tags"],
-                      source=d.get("source", "daily")) for d in chosen]
+                      source=d.get("source", "daily"), snippet=d.get("snippet", "")) for d in chosen]
         for d in data:
             store.mark_seen(seen, d["url"], "approved" if d["n"] in args else "skipped")
 

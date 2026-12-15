@@ -44,4 +44,4 @@ ranking: >
   Only LLM and agent research (agents, tool use, reasoning, post-training, evaluation, RAG).
   Prefer papers with new methods or strong benchmark results and released code; skip surveys
   and position papers unless exceptionally influential.
-picks: 4
+picks: 3

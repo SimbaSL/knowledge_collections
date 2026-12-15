@@ -45,10 +45,14 @@ def structured(system: str, prompt: str, schema: type[T], effort: str = "medium"
     return resp.parsed_output
 
 
-def web_search_json(system: str, prompt: str, max_uses: int = 5) -> list[dict]:
-    """Let Claude search the web, then return the JSON array it ends with."""
+def web_search_json(system: str, prompt: str, max_uses: int = 5, allowed_domains: list[str] | None = None
+                    ) -> list[dict]:
+    """Let Claude search the web (optionally only some sites), then return the JSON array it ends with."""
     messages: list[dict] = [{"role": "user", "content": prompt}]
-    tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": max_uses}]
+    tool: dict = {"type": "web_search_20260318", "name": "web_search", "max_uses": max_uses}
+    if allowed_domains:
+        tool["allowed_domains"] = allowed_domains[:64]
+    tools = [tool]
     b = budget.current()
     # Search results add input tokens; reserve ~30k tokens of results on top of the prompt.
     b.check(budget.estimate_usd(MODEL, len(system) + len(prompt) + 105_000, 4000, searches=max_uses), "web search")

@@ -11,11 +11,13 @@ from .config import ALL_SOURCES, CRITERIA_KEYS, DEFAULT_SOURCES, Criteria, Topic
 SET_HELP = (
     "Usage: `/set <topic> key=value ...`. Keys: `keywords=a,b`, `sources=tiktok,instagram`, "
     "`window_hours=24`, `min_views=500000`, `min_likes=10000`, `min_comments`, `min_stars`, `min_points`, "
-    "`match=any|all`, `picks=5`, `budget_eur=0.4`, `institutions=OpenAI,Google DeepMind`, "
+    "`min_reposts`, `match=any|all`, `picks=5`, `budget_eur=0.4`, `institutions=OpenAI,Google DeepMind`, "
+    "`feeds=https://a.com/rss,https://b.substack.com/feed`, `sites=openai.com,deepmind.google`, "
+    "`accounts=karpathy,ylecun`, "
     '`ranking="free text"`, `enabled=false`. Use `key=none` to clear a value.'
 )
 
-_LIST_KEYS = {"keywords", "sources", "institutions"}
+_LIST_KEYS = {"keywords", "sources", "institutions", "feeds", "sites", "accounts"}
 _CRITERIA = {"window_hours", "match", *CRITERIA_KEYS}
 
 
@@ -34,6 +36,8 @@ def apply_changes(t: Topic, changes: dict[str, str]) -> list[str]:
                 bad = [s for s in items if s not in ALL_SOURCES]
                 if bad:
                     raise ValueError(f"unknown source(s) {', '.join(bad)}; choose from {', '.join(ALL_SOURCES)}")
+            if key == "accounts":
+                items = [i.lstrip("@") for i in items]
             setattr(t, key, items)
         elif key in _CRITERIA:
             if key == "match":
@@ -111,6 +115,12 @@ def wizard() -> str:
     if len([k for k in crit if k != "window_hours"]) > 1:
         crit["match"] = _ask("Pass when ANY threshold is met, or ALL? (any/all)", "any")
     apply_changes(t, crit)
+    if "rss" in t.sources:
+        apply_changes(t, {"feeds": _ask("RSS/Atom feed URLs of blogs or news sites, comma-separated")})
+    if "web_search" in t.sources:
+        apply_changes(t, {"sites": _ask("Only search these websites (domains, comma-separated, blank = whole web)")})
+    if "x" in t.sources:
+        apply_changes(t, {"accounts": _ask("Only these X accounts (comma-separated @handles, blank = anyone)")})
     if any(s in t.sources for s in ("arxiv", "hf_papers")):
         inst = _ask("Only papers from these institutions (comma-separated, blank = any)")
         if inst:
@@ -134,6 +144,7 @@ _FORM_FIELDS = {
     "minimum views": "min_views", "minimum likes": "min_likes", "minimum github stars": "min_stars",
     "minimum hacker news points": "min_points", "match": "match", "institutions": "institutions",
     "ranking criteria": "ranking", "picks per day": "picks", "daily budget (eur)": "budget_eur",
+    "rss feeds": "feeds", "websites to search": "sites", "x accounts": "accounts", "minimum reposts": "min_reposts",
 }
 
 
@@ -148,7 +159,8 @@ def parse_issue_form(body: str) -> dict[str, str]:
         if key == "sources":  # checkboxes: "- [x] tiktok"
             picked = re.findall(r"- \[[xX]\]\s*(\S+)", answer)
             answer = ",".join(picked) if picked else answer
-        out[key] = answer.replace("\n", ", ") if key in ("keywords", "institutions") else answer
+        out[key] = ",".join(x.strip() for x in answer.splitlines() if x.strip()) \
+            if key in ("keywords", "institutions", "feeds", "sites", "accounts") else answer
     return out
 
 

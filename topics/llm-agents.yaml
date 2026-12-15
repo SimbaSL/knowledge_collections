@@ -9,4 +9,4 @@ criteria:
   match: any             # any: one threshold is enough; all: every threshold with data must pass
 ranking: >
   Prefer reusable code and evaluations with real numbers over announcements.
-picks: 3
+picks: 2
