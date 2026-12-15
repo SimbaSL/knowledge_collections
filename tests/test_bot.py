@@ -52,12 +52,16 @@ def test_parse_command():
 
 
 def test_issue_roundtrip():
-    c = Candidate(title="t", url="https://github.com/a/b", type="repo", source="github", meta={"stars": 5})
+    from kcbot.config import Topic
+    c = Candidate(title="t", url="https://github.com/a/b", type="repo", source="github", metrics={"stars": 5})
+    c2 = Candidate(title="v", url="https://youtu.be/x", type="video", source="tiktok", metrics={"views": 600000})
     p = discover.Pick(candidate_id=0, type="repo", why="good", tags=["x"])
-    body = discover.issue_body("2026-12-15", [(c, p)])
+    p2 = discover.Pick(candidate_id=1, type="video", why="hot", tags=["y"])
+    body = discover.issue_body("2026-12-15", [(Topic(name="A"), [(c, p)], ""), (Topic(name="B"), [(c2, p2)], "")],
+                               "€0.10 of €1.00")
     data = discover.parse_issue_data(body)
-    assert data[0]["url"] == "https://github.com/a/b" and data[0]["n"] == 1
-    assert "★5" in body
+    assert [d["n"] for d in data] == [1, 2] and data[1]["url"] == "https://youtu.be/x"
+    assert "5 stars" in body and "600,000 views" in body and "### B" in body and "/set" in body
 
 
 def test_dedupe():

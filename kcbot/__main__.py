@@ -1,14 +1,16 @@
-"""CLI: python -m kcbot {discover,comment,add,reindex}"""
+"""CLI: python -m kcbot {discover,comment,add,topic,budget,reindex,validate}"""
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
 import traceback
+from dataclasses import asdict
 
-from . import discover, gh, store
-from .config import ROOT
+from . import budget, discover, gh, store, topics
+from .config import PENDING_PATH, ROOT
 from .process import Item, process
 
 
@@ -18,7 +20,7 @@ def parse_command(body: str, count: int) -> tuple[str, list[int] | list[str]]:
     Returns ("approve", [numbers]), ("reject", []), ("add", [urls]) or ("none", []).
     """
     first = (body or "").strip().splitlines()[0].strip() if (body or "").strip() else ""
-    m = re.match(r"^/(approve|reject|add)\b(.*)$", first, re.I)
+    m = re.match(r"^/(approve|reject|add|set)\b(.*)$", first, re.I)
     if not m:
         return "none", []
     cmd, rest = m.group(1).lower(), m.group(2)
@@ -32,6 +34,8 @@ def parse_command(body: str, count: int) -> tuple[str, list[int] | list[str]]:
         return "approve", nums
     if cmd == "add":
         return "add", re.findall(r"https?://\S+", body)
+    if cmd == "set":
+        return "set", [rest.strip()]
     return "reject", []
 
 
@@ -41,20 +45,50 @@ def _why_after_urls(body: str) -> str:
     return "\n".join(lines[1:]).strip()
 
 
+def load_pending() -> list[Item]:
+    return [Item(**d) for d in json.loads(PENDING_PATH.read_text())] if PENDING_PATH.exists() else []
+
+
+def save_pending(items: list[Item]) -> None:
+    PENDING_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PENDING_PATH.write_text(json.dumps([asdict(i) for i in items], indent=1) + "\n")
+
+
 def run_items(items: list[Item]) -> tuple[list[str], list[str]]:
-    saved, failed = [], []
+    """Process items. Items that would break the daily budget are queued for the next run."""
+    saved, failed, deferred = [], [], []
     for it in items:
+        if deferred:  # budget already hit: queue the rest without trying
+            deferred.append(it)
+            continue
         try:
             path = process(it)
             if path:
                 saved.append(f"- [{it.title or it.url}]({it.url}) → `{path.relative_to(ROOT).as_posix()}`")
             else:
                 saved.append(f"- {it.url} (already in the collection)")
+        except budget.BudgetExceeded as e:
+            print(f"[budget] {e}", file=sys.stderr)
+            deferred.append(it)
         except Exception as e:
             traceback.print_exc()
             failed.append(f"- {it.url}: `{type(e).__name__}: {e}`")
+    if deferred:
+        queued = load_pending()
+        known = {store.normalize_url(i.url) for i in queued}
+        save_pending(queued + [i for i in deferred if store.normalize_url(i.url) not in known])
+        saved += [f"- {i.url} (queued: daily budget reached, saved automatically on the next run)" for i in deferred]
     store.rebuild_index()
     return saved, failed
+
+
+def run_pending() -> None:
+    items = load_pending()
+    if not items:
+        return
+    save_pending([])
+    saved, failed = run_items(items)
+    print("Pending items:\n" + "\n".join(saved + failed))
 
 
 def cmd_comment() -> None:
@@ -74,6 +108,13 @@ def cmd_comment() -> None:
         store.save_seen(seen)
         gh.comment(number, "Rejected. These links won't be suggested again.")
         gh.close_issue(number)
+        return
+    if action == "set":
+        try:
+            msg = topics.apply_set_command(args[0])
+        except ValueError as e:
+            msg = f"Could not change the topic: {e}\n\n{topics.SET_HELP}"
+        gh.comment(number, msg)
         return
     if action == "add":
         if not args:
@@ -118,12 +159,36 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--why", default="", help="why you are saving it")
     a.add_argument("--tags", default="", help="comma-separated tags")
     a.add_argument("--type", default="", choices=["", "repo", "video", "post", "paper"])
+    sub.add_parser("pending", help="save items queued when the budget ran out")
+    t = sub.add_parser("topic", help="manage topics")
+    tsub = t.add_subparsers(dest="topic_cmd", required=True)
+    tsub.add_parser("add", help="answer a few questions to create a topic")
+    tsub.add_parser("list", help="show every topic and its settings")
+    ts = tsub.add_parser("set", help="change a topic, e.g. bachata min_views=300000")
+    ts.add_argument("spec", nargs="+")
+    tsub.add_parser("from-issue", help="create a topic from a 'New topic' issue form (reads env)")
+    sub.add_parser("budget", help="show today's Claude API spend")
     sub.add_parser("reindex", help="rebuild INDEX.md from the notes")
     sub.add_parser("validate", help="check every note has the required frontmatter")
     args = p.parse_args(argv)
 
     if args.cmd == "discover":
+        if not args.dry_run:
+            run_pending()
         discover.run(dry_run=args.dry_run)
+    elif args.cmd == "pending":
+        run_pending()
+    elif args.cmd == "topic":
+        if args.topic_cmd == "add":
+            print(f"Saved {topics.wizard()}")
+        elif args.topic_cmd == "list":
+            print(topics.list_topics())
+        elif args.topic_cmd == "set":
+            print(topics.apply_set_command(" ".join(args.spec)))
+        elif args.topic_cmd == "from-issue":
+            topics.from_issue_env()
+    elif args.cmd == "budget":
+        print(budget.current().summary())
     elif args.cmd == "comment":
         cmd_comment()
     elif args.cmd == "add":

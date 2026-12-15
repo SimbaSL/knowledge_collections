@@ -9,6 +9,7 @@ from typing import TypeVar
 import anthropic
 from pydantic import BaseModel
 
+from . import budget
 from .config import MODEL
 
 T = TypeVar("T", bound=BaseModel)
@@ -24,7 +25,9 @@ def client() -> anthropic.Anthropic:
 
 
 def structured(system: str, prompt: str, schema: type[T], effort: str = "medium", max_tokens: int = 16000) -> T:
-    """One request whose answer is validated against a pydantic schema."""
+    """One request whose answer is validated against a pydantic schema. Counts against the daily cap."""
+    b = budget.current()
+    b.check(budget.estimate_usd(MODEL, len(system) + len(prompt), min(max_tokens, 6000)), "Claude call")
     resp = client().beta.messages.parse(
         model=MODEL,
         max_tokens=max_tokens,
@@ -34,6 +37,7 @@ def structured(system: str, prompt: str, schema: type[T], effort: str = "medium"
         output_config={"effort": effort},
         **_FALLBACK,
     )
+    b.record(resp.model, resp.usage)
     if resp.stop_reason == "refusal":
         raise RuntimeError(f"Claude declined the request: {resp.stop_details}")
     if resp.stop_reason == "max_tokens":
@@ -41,10 +45,13 @@ def structured(system: str, prompt: str, schema: type[T], effort: str = "medium"
     return resp.parsed_output
 
 
-def web_search_json(system: str, prompt: str, max_uses: int = 8) -> list[dict]:
+def web_search_json(system: str, prompt: str, max_uses: int = 5) -> list[dict]:
     """Let Claude search the web, then return the JSON array it ends with."""
     messages: list[dict] = [{"role": "user", "content": prompt}]
     tools = [{"type": "web_search_20260318", "name": "web_search", "max_uses": max_uses}]
+    b = budget.current()
+    # Search results add input tokens; reserve ~30k tokens of results on top of the prompt.
+    b.check(budget.estimate_usd(MODEL, len(system) + len(prompt) + 105_000, 4000, searches=max_uses), "web search")
     for _ in range(5):  # resume pause_turn a few times at most
         resp = client().beta.messages.create(
             model=MODEL,
@@ -55,12 +62,13 @@ def web_search_json(system: str, prompt: str, max_uses: int = 8) -> list[dict]:
             output_config={"effort": "medium"},
             **_FALLBACK,
         )
+        b.record(resp.model, resp.usage)
         if resp.stop_reason != "pause_turn":
             break
         messages.append({"role": "assistant", "content": resp.content})
     if resp.stop_reason == "refusal":
         return []
-    text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+    text = "".join(blk.text for blk in resp.content if getattr(blk, "type", "") == "text")
     return extract_json_array(text)
 
 

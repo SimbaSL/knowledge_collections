@@ -1,0 +1,12 @@
+# Example topic. Copy this file or run `python -m kcbot topic add`.
+name: LLM agents
+keywords: [llm agent, agentic workflow, tool use]
+sources: [github, hackernews, youtube, web_search]
+criteria:
+  window_hours: 168      # last 7 days
+  min_stars: 100         # GitHub repos
+  min_points: 50         # Hacker News stories
+  match: any             # any: one threshold is enough; all: every threshold with data must pass
+ranking: >
+  Prefer reusable code and evaluations with real numbers over announcements.
+picks: 3

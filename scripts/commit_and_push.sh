@@ -4,7 +4,7 @@ set -euo pipefail
 msg="${1:-bot: update}"
 git config user.name "knowledge-bot"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git add -A notes INDEX.md state
+git add -A notes INDEX.md state topics
 if git diff --cached --quiet; then
   echo "Nothing to commit"; exit 0
 fi

@@ -9,8 +9,8 @@ from dataclasses import asdict, dataclass, field
 
 import httpx
 
-from . import llm
-from .config import Config
+from . import llm, papers
+from .config import CRITERIA_KEYS, Config, Criteria, Topic
 
 UA = {"User-Agent": "knowledge-collections-bot"}
 
@@ -24,9 +24,35 @@ class Candidate:
     snippet: str = ""
     topic: str = ""
     meta: dict = field(default_factory=dict)
+    # Engagement numbers used by topic criteria: views, likes, comments, stars, points.
+    metrics: dict = field(default_factory=dict)
+    published: str = ""  # ISO 8601, when known
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def passes(c: Candidate, crit: Criteria, now: dt.datetime | None = None) -> bool:
+    """Apply a topic's numeric criteria. Metrics a candidate doesn't have are not checked."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if crit.window_hours and c.published:
+        try:
+            ts = dt.datetime.fromisoformat(c.published.replace("Z", "+00:00"))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=dt.timezone.utc)
+            if now - ts > dt.timedelta(hours=crit.window_hours):
+                return False
+        except ValueError:
+            pass
+    checks = []
+    for key in CRITERIA_KEYS:
+        threshold = getattr(crit, key)
+        metric = key.removeprefix("min_")
+        if threshold and c.metrics.get(metric) is not None:
+            checks.append(c.metrics[metric] >= threshold)
+    if not checks:
+        return True
+    return any(checks) if crit.match == "any" else all(checks)
 
 
 def _since(days: int) -> dt.datetime:
@@ -58,8 +84,9 @@ def github_repos(query: str, topic: str, days: int, limit: int = 8) -> list[Cand
                     source="github",
                     snippet=(it.get("description") or "")[:400],
                     topic=topic,
-                    meta={"stars": it.get("stargazers_count"), "language": it.get("language"),
-                          "pushed_at": it.get("pushed_at")},
+                    meta={"stars": it.get("stargazers_count"), "language": it.get("language")},
+                    metrics={"stars": it.get("stargazers_count")},
+                    published=it.get("pushed_at") or "",
                 )
             )
     return out
@@ -79,7 +106,9 @@ def hackernews(query: str, topic: str, days: int, limit: int = 8) -> list[Candid
         url = h.get("url") or f"https://news.ycombinator.com/item?id={h['objectID']}"
         out.append(Candidate(title=h.get("title") or url, url=url, type=guess_type(url), source="hackernews",
                              topic=topic, meta={"points": h.get("points"),
-                                                "hn": f"https://news.ycombinator.com/item?id={h['objectID']}"}))
+                                                "hn": f"https://news.ycombinator.com/item?id={h['objectID']}"},
+                             metrics={"points": h.get("points"), "comments": h.get("num_comments")},
+                             published=h.get("created_at") or ""))
     return out
 
 
@@ -102,7 +131,7 @@ def arxiv(query: str, topic: str, days: int, limit: int = 8) -> list[Candidate]:
         url = e.findtext("a:id", "", ns).replace("http://", "https://")
         out.append(Candidate(title=" ".join(e.findtext("a:title", "", ns).split()), url=url, type="paper",
                              source="arxiv", snippet=" ".join(e.findtext("a:summary", "", ns).split())[:600],
-                             topic=topic))
+                             topic=topic, published=published.isoformat()))
     return out
 
 
@@ -118,13 +147,66 @@ def youtube(query: str, topic: str, days: int, limit: int = 6) -> list[Candidate
         timeout=30,
     )
     r.raise_for_status()
+    items = r.json().get("items", [])
+    stats = {}
+    if items:
+        sr = httpx.get("https://www.googleapis.com/youtube/v3/videos", timeout=30, params={
+            "part": "statistics", "id": ",".join(i["id"]["videoId"] for i in items), "key": key})
+        if sr.is_success:
+            stats = {v["id"]: v.get("statistics", {}) for v in sr.json().get("items", [])}
     out = []
-    for it in r.json().get("items", []):
+    for it in items:
         vid, sn = it["id"]["videoId"], it["snippet"]
+        st = stats.get(vid, {})
         out.append(Candidate(title=sn["title"], url=f"https://www.youtube.com/watch?v={vid}", type="video",
                              source="youtube", snippet=sn.get("description", "")[:400], topic=topic,
-                             meta={"channel": sn.get("channelTitle")}))
+                             meta={"channel": sn.get("channelTitle")},
+                             metrics={k: int(st[f"{k[:-1]}Count"]) for k in ("views", "likes", "comments")
+                                      if st.get(f"{k[:-1]}Count") is not None},
+                             published=sn.get("publishedAt", "")))
     return out
+
+
+def instagram(query: str, topic: str, days: int, limit: int = 50) -> list[Candidate]:
+    """Official Instagram Graph API hashtag search (needs a Business/Creator account).
+
+    Returns likes and comments (no views). Limited by Instagram to 30 unique hashtags per 7 days.
+    """
+    token, user = os.environ.get("IG_ACCESS_TOKEN"), os.environ.get("IG_USER_ID")
+    if not (token and user):
+        return []
+    base = f"https://graph.facebook.com/{os.environ.get('IG_GRAPH_VERSION', 'v23.0')}"
+    tag = "".join(ch for ch in query.lower() if ch.isalnum())
+    r = httpx.get(f"{base}/ig_hashtag_search", params={"user_id": user, "q": tag, "access_token": token}, timeout=30)
+    r.raise_for_status()
+    data = r.json().get("data") or []
+    if not data:
+        return []
+    hid = data[0]["id"]
+    fields = "id,caption,media_type,permalink,like_count,comments_count,timestamp"
+    out, seen = [], set()
+    for edge in ("top_media", "recent_media"):
+        rr = httpx.get(f"{base}/{hid}/{edge}", timeout=30,
+                       params={"user_id": user, "fields": fields, "limit": limit, "access_token": token})
+        if not rr.is_success:
+            continue
+        for m in rr.json().get("data", []):
+            if not m.get("permalink") or m["id"] in seen:
+                continue
+            seen.add(m["id"])
+            caption = (m.get("caption") or "").strip()
+            out.append(Candidate(
+                title=(caption.splitlines()[0][:90] if caption else f"Instagram #{tag} post"),
+                url=m["permalink"], type="video" if m.get("media_type") == "VIDEO" else "post",
+                source="instagram", snippet=caption[:400], topic=topic,
+                metrics={"likes": m.get("like_count"), "comments": m.get("comments_count")},
+                published=m.get("timestamp", "")))
+    return out
+
+
+def tiktok(query: str, topic: str, days: int, limit: int = 30) -> list[Candidate]:
+    """Placeholder until a TikTok data provider is chosen; returns nothing."""
+    return []
 
 
 def web_search(topic: str, queries: list[str], days: int, profile: str) -> list[Candidate]:
@@ -158,22 +240,35 @@ def guess_type(url: str) -> str:
     return "post"
 
 
-def collect(cfg: Config) -> list[Candidate]:
-    days = cfg.lookback_days
-    fetchers = {"github": github_repos, "hackernews": hackernews, "arxiv": arxiv, "youtube": youtube}
+FETCHERS = {"github": github_repos, "hackernews": hackernews, "arxiv": arxiv, "hf_papers": papers.hf_daily_papers,
+            "youtube": youtube, "instagram": instagram, "tiktok": tiktok}
+
+
+def window_days(cfg: Config, t: Topic) -> int:
+    if t.criteria.window_hours:
+        return max(1, -(-t.criteria.window_hours // 24))
+    return cfg.lookback_days
+
+
+def collect_topic(cfg: Config, t: Topic) -> list[Candidate]:
+    """Candidates for one topic from the topic's own sources, filtered by its criteria."""
+    days = window_days(cfg, t)
     out: list[Candidate] = []
-    for t in cfg.topics:
-        for name, fn in fetchers.items():
-            if not cfg.sources.get(name, True):
-                continue
-            for q in t.queries:
-                try:
-                    out.extend(fn(q, t.name, days))
-                except Exception as e:  # one broken source should not kill the run
-                    print(f"[warn] {name} failed for {q!r}: {e}", file=sys.stderr)
-        if cfg.sources.get("web_search", True):
+    for name in t.sources:
+        fn = FETCHERS.get(name)
+        if fn is None:
+            continue
+        for q in t.queries:
             try:
-                out.extend(web_search(t.name, t.queries, days, cfg.profile))
-            except Exception as e:
-                print(f"[warn] web_search failed for {t.name!r}: {e}", file=sys.stderr)
-    return out
+                out.extend(fn(q, t.name, days))
+            except Exception as e:  # one broken source should not kill the run
+                print(f"[warn] {name} failed for {q!r}: {e}", file=sys.stderr)
+    if "web_search" in t.sources:
+        try:
+            out.extend(web_search(t.name, t.queries, days, cfg.profile + "\n" + t.ranking))
+        except Exception as e:
+            print(f"[warn] web_search failed for {t.name!r}: {e}", file=sys.stderr)
+    kept = [c for c in out if passes(c, t.criteria)]
+    kept = papers.filter_by_institution(kept, t.institutions)
+    print(f"[{t.name}] {len(out)} candidates, {len(kept)} pass criteria ({t.criteria.describe()})")
+    return kept

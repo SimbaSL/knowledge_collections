@@ -1,0 +1,13 @@
+# Global settings. Per-topic settings live in topics/<topic>.yaml.
+daily_count: 10          # total picks in the daily review issue (split across topics unless a topic sets `picks`)
+lookback_days: 7         # default search window when a topic sets no `criteria.window_hours`
+
+budget:
+  daily_cap_eur: 1.00    # hard cap on Claude API spend per day (UTC), measured from real token usage
+  usd_to_eur: 0.92       # conversion used for the cap; API prices are in USD
+
+# What "useful" means for you overall. Each topic can add its own `ranking` text.
+profile: >
+  AI researcher and engineer, mainly Python. Wants practical, high-signal material:
+  code that can be reused in products, strong papers, and clear explanations.
+  Skip hype, listicles, and beginner tutorials.

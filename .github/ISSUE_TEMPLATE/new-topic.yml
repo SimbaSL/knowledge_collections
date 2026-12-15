@@ -1,0 +1,71 @@
+name: New topic
+description: Tell the daily bot what to search for, where, and how to pick the top items
+title: "New topic: "
+body:
+  - type: input
+    attributes:
+      label: Topic name
+      placeholder: Bachata
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Keywords
+      description: Search terms or hashtags, one per line
+      placeholder: |
+        bachata
+        bachatasensual
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Sources
+      options:
+        - label: github
+        - label: hackernews
+        - label: arxiv
+        - label: hf_papers
+        - label: youtube
+        - label: web_search
+        - label: instagram
+        - label: tiktok
+  - type: input
+    attributes:
+      label: Time window (hours)
+      placeholder: "24"
+  - type: input
+    attributes:
+      label: Minimum views
+      placeholder: "500000"
+  - type: input
+    attributes:
+      label: Minimum likes
+      placeholder: "10000"
+  - type: input
+    attributes:
+      label: Minimum GitHub stars
+  - type: input
+    attributes:
+      label: Minimum Hacker News points
+  - type: dropdown
+    attributes:
+      label: Match
+      description: Pass when any threshold is met, or only when all are
+      options: [any, all]
+  - type: textarea
+    attributes:
+      label: Institutions
+      description: For papers, keep only these affiliations (one per line). Leave blank for any.
+  - type: textarea
+    attributes:
+      label: Ranking criteria
+      description: In your own words, what makes an item great for this topic?
+  - type: input
+    attributes:
+      label: Picks per day
+      placeholder: "5"
+  - type: input
+    attributes:
+      label: Daily budget (EUR)
+      description: Optional cap for this topic, inside the global daily cap
+      placeholder: "0.40"

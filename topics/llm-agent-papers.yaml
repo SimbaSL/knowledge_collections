@@ -1,0 +1,47 @@
+# Hot agent / LLM papers from well-known research institutions only.
+name: LLM and agent papers
+keywords: [agent, agentic, llm, language model, reasoning, tool use]
+sources: [hf_papers, arxiv]
+criteria:
+  window_hours: 72       # last 3 days
+  min_likes: 10          # Hugging Face Papers upvotes (arXiv results have no metric and are not filtered on it)
+institutions:            # a paper is kept only if an author is affiliated with one of these
+  - Google DeepMind
+  - Google Research
+  - Google
+  - OpenAI
+  - Anthropic
+  - Meta
+  - FAIR
+  - Microsoft Research
+  - Microsoft
+  - NVIDIA
+  - Apple
+  - Amazon
+  - Allen Institute for AI
+  - Ai2
+  - Mila
+  - Stanford University
+  - UC Berkeley
+  - University of California, Berkeley
+  - Carnegie Mellon University
+  - Massachusetts Institute of Technology
+  - MIT
+  - Princeton University
+  - Harvard University
+  - University of Washington
+  - University of Oxford
+  - University of Cambridge
+  - ETH Zurich
+  - Tsinghua University
+  - Peking University
+  - Shanghai AI Laboratory
+  - Alibaba
+  - Qwen
+  - DeepSeek
+  - Moonshot AI
+ranking: >
+  Only LLM and agent research (agents, tool use, reasoning, post-training, evaluation, RAG).
+  Prefer papers with new methods or strong benchmark results and released code; skip surveys
+  and position papers unless exceptionally influential.
+picks: 4

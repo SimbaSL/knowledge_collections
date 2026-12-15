@@ -1,0 +1,14 @@
+# Example social topic. Needs the instagram/tiktok sources configured (see README).
+name: Bachata
+keywords: [bachata, bachatasensual, bachatadance]
+sources: [tiktok, instagram, youtube]
+criteria:
+  window_hours: 24       # posted yesterday / last 24 hours
+  min_views: 500000      # e.g. songs that got 500k views
+  min_likes: 10000       # or dance videos with 10k likes
+  match: any
+ranking: >
+  Bachata songs and dance videos only (no other genres). Prefer clear technique,
+  musicality and well-known instructors or artists.
+picks: 3
+budget_eur: 0.40
