@@ -1,0 +1,49 @@
+name: Add a URL
+
+# Save any link from the Actions tab (Run workflow) without waiting for the daily issue.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Link to a repo, video, post, paper or site"
+        required: true
+      why:
+        description: "Why you are saving it (optional)"
+        required: false
+        default: ""
+      tags:
+        description: "Comma-separated tags (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kc-write
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Write the note
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORK_TOKEN: ${{ secrets.FORK_TOKEN }}
+          URL: ${{ inputs.url }}
+          WHY: ${{ inputs.why }}
+          TAGS: ${{ inputs.tags }}
+        run: python -m kcbot add "$URL" --why "$WHY" --tags "$TAGS"
+      - name: Commit
+        run: >-
+          bash scripts/commit_and_push.sh "bot: add $(echo "$URL" | head -c 80)"
+        env:
+          URL: ${{ inputs.url }}

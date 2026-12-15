@@ -1,0 +1,30 @@
+name: CI
+
+# Runs on pull requests (including from contributors) with no secrets.
+# On main, it also rebuilds INDEX.md so contributors never have to edit it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths: ["notes/**", "kcbot/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      - run: python -m kcbot validate
+      - name: Rebuild INDEX.md on main
+        if: github.event_name == 'push'
+        run: |
+          python -m kcbot reindex
+          bash scripts/commit_and_push.sh "bot: rebuild INDEX.md"

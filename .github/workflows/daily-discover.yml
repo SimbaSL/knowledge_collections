@@ -1,0 +1,36 @@
+name: Daily discover
+
+on:
+  schedule:
+    - cron: "0 0 * * *"   # 00:00 UTC every day; change to suit your time zone
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: kc-write
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Find today's picks and open the review issue
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          gh label create daily-picks --color 0E8A16 --description "Daily review issue" 2>/dev/null || true
+          python -m kcbot discover
+      - name: Save seen-state
+        run: >-
+          bash scripts/commit_and_push.sh "bot: record daily picks"

@@ -1,0 +1,44 @@
+name: Review comment
+
+# Handles /approve, /reject and /add comments. Only the repository owner can trigger it,
+# so public visitors commenting on issues cannot make the bot write or fork anything.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: kc-write
+  cancel-in-progress: false
+
+jobs:
+  handle:
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.comment.user.login == github.repository_owner &&
+      (startsWith(github.event.comment.body, '/approve') ||
+       startsWith(github.event.comment.body, '/reject') ||
+       startsWith(github.event.comment.body, '/add'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Process the comment
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORK_TOKEN: ${{ secrets.FORK_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: python -m kcbot comment
+      - name: Commit notes and INDEX.md
+        if: always()
+        run: >-
+          bash scripts/commit_and_push.sh "bot: save approved items from #${{ github.event.issue.number }}"
