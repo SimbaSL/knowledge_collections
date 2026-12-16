@@ -1,0 +1,11 @@
+name = "save-to-knowledge"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+REPO = "SimbaSL/knowledge_collections"
+INBOX_ISSUE = "1"
+
+# Secrets (set with `npx wrangler secret put NAME`, never commit them):
+#   GITHUB_TOKEN  fine-grained token, this repo only, Issues: Read and write
+#   INVITES       {"k7f2-anna": "Anna", "p9x1-ben": "Ben"}

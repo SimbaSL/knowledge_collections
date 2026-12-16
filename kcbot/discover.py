@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import budget, gh, llm, sources, store
+from . import budget, gh, llm, sources, store, suggest
 from .config import REVIEW_LABEL, Config, Topic, load_config
 
 
@@ -95,7 +95,7 @@ def issue_body(date: str, groups: list[tuple[Topic, list[tuple[sources.Candidate
     data, n = [], 0
     for topic, picks, note in groups:
         lines.append(f"### {topic.name}")
-        lines.append(f"<sub>{topic.describe()}</sub>\n")
+        lines.append(f"<sub>{topic.describe() if topic.sources else 'links people sent; approve to save'}</sub>\n")
         if note:
             lines.append(f"_{note}_\n")
         if not picks:
@@ -121,8 +121,8 @@ def issue_body(date: str, groups: list[tuple[Topic, list[tuple[sources.Candidate
 
 
 def parse_issue_data(body: str) -> list[dict]:
-    m = DATA_RE.search(body or "")
-    return json.loads(base64.b64decode(m.group(1))) if m else []
+    found = DATA_RE.findall(body or "")  # the bot's block is always the last one
+    return json.loads(base64.b64decode(found[-1])) if found else []
 
 
 def run(dry_run: bool = False) -> None:
@@ -131,6 +131,18 @@ def run(dry_run: bool = False) -> None:
     seen = store.load_seen()
     skip = set(seen) | store.existing_urls()
     groups = []
+    queued = [q for q in (suggest.load() if dry_run else suggest.take_all())
+              if store.normalize_url(q["url"]) not in store.existing_urls()]
+    if queued:
+        picks = []
+        for i, q in enumerate(queued):
+            c = sources.Candidate(title=q["url"], url=q["url"], type=sources.guess_type(q["url"]),
+                                  source=f"suggested by {q['by']}", snippet=q.get("note", ""))
+            # Contributor text: one line, no @mentions, no HTML comments that could fake bot data.
+            why = " ".join((q.get("note") or "No note.").split()).replace("@", "@\u200b").replace("<!--", "")
+            picks.append((c, Pick(candidate_id=i, type=c.type, why=why, tags=["suggested"])))
+        groups.append((Topic(name="Suggestions from contributors", sources=[]), picks, ""))
+        skip |= {store.normalize_url(q["url"]) for q in queued}
     for topic in [t for t in cfg.topics if t.enabled]:
         n = cfg.picks_for(topic)
         note = ""

@@ -9,7 +9,7 @@ import sys
 import traceback
 from dataclasses import asdict
 
-from . import budget, discover, gh, store, topics
+from . import budget, discover, gh, store, suggest, topics
 from .config import PENDING_PATH, ROOT
 from .process import Item, process
 
@@ -160,6 +160,7 @@ def main(argv: list[str] | None = None) -> None:
     a.add_argument("--tags", default="", help="comma-separated tags")
     a.add_argument("--type", default="", choices=["", "repo", "video", "post", "paper"])
     sub.add_parser("pending", help="save items queued when the budget ran out")
+    sub.add_parser("suggest", help="queue a contributor's /suggest comment (reads env)")
     t = sub.add_parser("topic", help="manage topics")
     tsub = t.add_subparsers(dest="topic_cmd", required=True)
     tsub.add_parser("add", help="answer a few questions to create a topic")
@@ -178,6 +179,8 @@ def main(argv: list[str] | None = None) -> None:
         discover.run(dry_run=args.dry_run)
     elif args.cmd == "pending":
         run_pending()
+    elif args.cmd == "suggest":
+        suggest.handle_comment_env()
     elif args.cmd == "topic":
         if args.topic_cmd == "add":
             print(f"Saved {topics.wizard()}")

@@ -8,6 +8,9 @@ A curated, AI-readable knowledge base of repos, papers, posts and videos, plus t
 - **Contribute:** see [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Use it from Claude Code:** see [docs/claude-global-rule.md](docs/claude-global-rule.md).
 - **Save from your iPhone:** share any link to the bot, see [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
+- **Suggest a link:** comment `/suggest <link>` on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1),
+  or use the web form, see [docs/share-with-others.md](docs/share-with-others.md). The maintainer reviews
+  every suggestion.
 
 ## How the daily bot works
 
@@ -67,7 +70,8 @@ A curated, AI-readable knowledge base of repos, papers, posts and videos, plus t
      recipes and pitfalls a coding agent can apply).
 6. **Index + push.** `INDEX.md` is rebuilt from the notes' frontmatter, then committed and pushed.
 
-Only the repository owner's comments trigger the bot, so public visitors can't make it fork or write.
+Only the repository owner's commands save, fork or change settings. Anyone else's `/suggest` (or `/add`)
+only joins a review queue that appears at the top of the next daily issue.
 
 ## Setup (once)
 

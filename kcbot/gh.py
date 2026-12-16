@@ -42,6 +42,10 @@ def comment(number: int, body: str) -> None:
     request("POST", f"/repos/{repo_slug()}/issues/{number}/comments", json={"body": body})
 
 
+def react(comment_id: int, content: str = "+1") -> None:
+    request("POST", f"/repos/{repo_slug()}/issues/comments/{comment_id}/reactions", json={"content": content})
+
+
 def close_issue(number: int) -> None:
     request("PATCH", f"/repos/{repo_slug()}/issues/{number}", json={"state": "closed"})
 

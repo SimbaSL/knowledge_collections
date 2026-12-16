@@ -23,6 +23,11 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
       - run: python -m kcbot validate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Worker tests
+        run: node --test worker/test/*.test.js
       - name: Rebuild INDEX.md on main
         if: github.event_name == 'push'
         run: |

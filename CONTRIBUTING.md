@@ -1,6 +1,11 @@
 # Contributing
 
-Thanks for adding to the collection! Contributions come in as pull requests.
+Thanks for adding to the collection!
+
+**Quickest:** comment `/suggest <link>` on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1)
+with a note on why it's useful. The maintainer reviews suggestions daily.
+
+**Full notes** come in as pull requests:
 
 ## Add a note
 1. Copy `templates/note.md` into the folder for its type: `notes/repos/`, `notes/videos/`,
