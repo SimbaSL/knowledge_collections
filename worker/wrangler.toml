@@ -1,6 +1,8 @@
 name = "save-to-knowledge"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
 
 [vars]
 REPO = "SimbaSL/knowledge_collections"

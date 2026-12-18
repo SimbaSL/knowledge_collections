@@ -84,8 +84,29 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -qm "bot: point the website form at the Worker" config.yaml
-            for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+            pushed=""
+            for i in 1 2 3; do
+              git pull -q --rebase --autostash origin main && git push -q origin HEAD:main && { pushed=1; break; }
+              sleep 5
+            done
+            [ -n "$pushed" ] || { echo "::error::Couldn't push config.yaml"; exit 1; }
           fi
+      - name: Smoke test the live Worker (read-only)
+        env:
+          URL: ${{ steps.wrangler.outputs.deployment-url }}
+        run: |
+          [ -n "$URL" ] || exit 0
+          sleep 5
+          curl -fsS "$URL/" | grep -q "Save to knowledge"
+          curl -fsS -X POST "$URL/mcp" -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
+            | grep -q '"protocolVersion"'
+          curl -fsS -X POST "$URL/mcp" -H 'content-type: application/json' \
+            -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_perspectives","arguments":{}}}' | tee /tmp/p.json
+          grep -q eating /tmp/p.json
+          code=$(curl -s -o /tmp/s.json -w '%{http_code}' -X POST "$URL/suggest" -H 'content-type: application/json' -d '{"url":"not a link","name":"smoke"}')
+          cat /tmp/s.json; [ "$code" = 400 ]
+          echo "- Smoke test passed: form page, MCP initialize, list_perspectives, input validation" >> "$GITHUB_STEP_SUMMARY"
       - name: Republish the website
         env:
           GH_TOKEN: ${{ github.token }}

@@ -17,5 +17,5 @@ site:
   title: Better Human Knowledge          # placeholder name, change any time
   tagline: Crowdsourced knowledge for eating, sleeping, exercise, social life and learning.
   repo: SimbaSL/knowledge_collections
-  submit_endpoint: ""                    # your Worker URL + /suggest, e.g. https://save-to-knowledge.<you>.workers.dev/suggest
+  submit_endpoint: "https://save-to-knowledge.betterhumanwithai.workers.dev/suggest"
   turnstile_site_key: ""                 # optional Cloudflare Turnstile site key (spam protection for the Add form)
