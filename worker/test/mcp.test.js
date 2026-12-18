@@ -111,3 +111,11 @@ test("score matches the Python implementation's numbers", () => {
   // Same expected value as tests/test_mcp.py::test_score_parity
   assert.equal(score(graph.nodes[1], "adenosine"), 16.2);
 });
+
+test("browser GET shows a help page; MCP GET (SSE) still gets 405", async () => {
+  let res = await worker.fetch(new Request("https://w.example/mcp", { headers: { accept: "text/html,application/xhtml+xml" } }), env);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /Add custom connector[\s\S]*https:\/\/w\.example\/mcp/);
+  res = await worker.fetch(new Request("https://w.example/mcp", { headers: { accept: "text/event-stream" } }), env);
+  assert.equal(res.status, 405);
+});

@@ -303,11 +303,38 @@ async function dispatch(msg, env, submit) {
   }
 }
 
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function infoPage(url) {
+  const u = esc(url);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Better Human Knowledge MCP</title>
+<style>body{font:17px/1.5 -apple-system,system-ui,sans-serif;max-width:36rem;margin:2.5rem auto;padding:0 1.2rem;color:#1f2a2e;background:#eef2f0}
+code{background:#fff;padding:.15rem .35rem;border-radius:6px;word-break:break-all}h1{font-size:1.5rem}a{color:#1f8a9e}</style></head><body>
+<h1>This is an AI connector, not a web page</h1>
+<p>Better Human Knowledge speaks MCP here, so AI assistants such as Claude can search the collection,
+read notes and wiki pages, and suggest new links.</p>
+<p><b>Connector URL:</b><br><code>${u}</code></p>
+<p><b>Claude (web, desktop, mobile):</b> Settings, Connectors, Add custom connector, paste the URL.</p>
+<p><b>Claude Code:</b><br><code>claude mcp add --transport http better-human-knowledge ${u}</code></p>
+<p>To browse or add links yourself, use the website:
+<a href="https://simbasl.github.io/knowledge_collections/">simbasl.github.io/knowledge_collections</a></p>
+</body></html>`;
+}
+
 export async function handleMcp(request, env, submit) {
   const headers = {
     "content-type": "application/json",
     "access-control-allow-origin": env.ALLOWED_ORIGIN || "*",
   };
+  const accept = request.headers.get("accept") || "";
+  if (request.method === "GET" && accept.includes("text/html") && !accept.includes("text/event-stream")) {
+    // A person opened the URL in a browser: explain what it is instead of a bare 405.
+    return new Response(infoPage(new URL(request.url).href), {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
   if (request.method !== "POST") {
     // Stateless server: no server-initiated stream (GET) and no sessions to delete (DELETE).
     return new Response(null, { status: 405, headers: { allow: "POST", ...headers } });
