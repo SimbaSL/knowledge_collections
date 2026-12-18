@@ -34,10 +34,10 @@ Without a clone you can also run it against the published data:
 
 ## Who can suggest over MCP
 `suggest_link` goes through the same Worker as the website form and the iPhone Shortcut:
-- with an **invite code** it is always accepted (the reviewer sees the invited person's name);
-- without a code it is refused unless the maintainer sets `MCP_OPEN_SUBMISSIONS = "true"` in
-  `worker/wrangler.toml`. Website-only open submissions (`OPEN_SUBMISSIONS`) don't open MCP, because
-  assistants can't pass the website's robot check.
+- anyone can suggest with just a **name** (`MCP_OPEN_SUBMISSIONS = "true"` in `worker/wrangler.toml`,
+  the current setting); the reviewer sees "Name (AI assistant)";
+- with an **invite code** the reviewer sees the invited person's name instead.
+Set `MCP_OPEN_SUBMISSIONS = "false"` to require invite codes again.
 Every suggestion still waits for the maintainer's `/approve`.
 
 ## Suggested global rule

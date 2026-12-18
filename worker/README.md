@@ -6,7 +6,18 @@ daily review issue. Nothing is saved until you `/approve` it.
 
 Free on Cloudflare's Workers free plan (100,000 requests/day).
 
-## Deploy (once, about 10 minutes, on your computer)
+## Deploy from GitHub (easiest, no terminal)
+1. Create a free Cloudflare account at https://dash.cloudflare.com/sign-up.
+2. Cloudflare: My Profile → API Tokens → Create Token → template **Edit Cloudflare Workers** → Create.
+   Also copy your **Account ID** (Workers & Pages overview, right-hand side).
+3. GitHub: Settings → Developer settings → Fine-grained tokens → Generate. Repository access: only
+   `knowledge_collections`. Permissions: **Issues: Read and write**.
+4. This repo: Settings → Secrets and variables → Actions → add `CLOUDFLARE_API_TOKEN`,
+   `CLOUDFLARE_ACCOUNT_ID` and `WORKER_GITHUB_TOKEN` (optional: `WORKER_INVITES`, `TURNSTILE_SECRET`).
+5. Actions → **Deploy Worker** → Run workflow. The run's summary shows the form URL and the MCP connector
+   URL, writes the form URL into `config.yaml` and republishes the website.
+
+## Deploy from your computer (alternative, about 10 minutes)
 
 1. Create a free account at <https://dash.cloudflare.com/sign-up>.
 2. Create a GitHub **fine-grained token** for the Worker: GitHub → Settings → Developer settings →

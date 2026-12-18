@@ -6,11 +6,11 @@ compatibility_date = "2026-12-01"
 REPO = "SimbaSL/knowledge_collections"
 INBOX_ISSUE = "1"
 # "true" lets website visitors send links with just their name (still reviewed by you).
-OPEN_SUBMISSIONS = "false"
+OPEN_SUBMISSIONS = "true"
 # Where the remote MCP endpoint (/mcp) reads the collection: the website's published data.
 GRAPH_URL = "https://simbasl.github.io/knowledge_collections/data/graph.json"
 # "true" lets AI assistants suggest links over MCP with just a name (no invite code). Still reviewed by you.
-MCP_OPEN_SUBMISSIONS = "false"
+MCP_OPEN_SUBMISSIONS = "true"
 # ALLOWED_ORIGIN = "https://simbasl.github.io"
 
 # Secrets (set with `npx wrangler secret put NAME`, never commit them):

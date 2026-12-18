@@ -1,0 +1,92 @@
+name: Deploy Worker
+
+# Deploys worker/ (website "Add knowledge" form, phone form and the remote MCP endpoint /mcp) to Cloudflare,
+# then writes its URL into config.yaml and republishes the website so the form goes live.
+#
+# One-time setup, repository Settings -> Secrets and variables -> Actions -> New repository secret:
+#   CLOUDFLARE_API_TOKEN   Cloudflare dashboard -> My Profile -> API Tokens -> "Edit Cloudflare Workers" template
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare dashboard -> Workers & Pages -> Account ID (right-hand side)
+#   WORKER_GITHUB_TOKEN    fine-grained GitHub token: this repo only, Issues: Read and write
+#   WORKER_INVITES         optional, JSON like {"k7f2-anna": "Anna"}
+#   TURNSTILE_SECRET       optional, Cloudflare Turnstile secret key
+# Then: Actions -> Deploy Worker -> Run workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["worker/src/**", "worker/wrangler.toml"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: kc-write
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TURNSTILE: ${{ secrets.TURNSTILE_SECRET != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GHT: ${{ secrets.WORKER_GITHUB_TOKEN }}
+        run: |
+          missing=""
+          [ -n "$CF" ] || missing="$missing CLOUDFLARE_API_TOKEN"
+          [ -n "$ACC" ] || missing="$missing CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$GHT" ] || missing="$missing WORKER_GITHUB_TOKEN"
+          if [ -n "$missing" ]; then echo "::error::Add these repository secrets first:$missing"; exit 1; fi
+      - id: wrangler
+        uses: cloudflare/wrangler-action@v4
+        env:
+          GITHUB_TOKEN: ${{ secrets.WORKER_GITHUB_TOKEN }}
+          INVITES: ${{ secrets.WORKER_INVITES || '{}' }}
+          TURNSTILE_SECRET: ${{ secrets.TURNSTILE_SECRET }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          secrets: |
+            GITHUB_TOKEN
+            INVITES
+      - name: Turnstile secret (optional)
+        if: env.HAS_TURNSTILE == 'true'
+        env:
+          TS: ${{ secrets.TURNSTILE_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: worker
+        run: printf '%s' "$TS" | npx --yes wrangler@4 secret put TURNSTILE_SECRET
+      - name: Point the website at the Worker
+        env:
+          URL: ${{ steps.wrangler.outputs.deployment-url }}
+        run: |
+          echo "Worker: $URL"
+          echo "### Worker deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Form endpoint: $URL/suggest" >> "$GITHUB_STEP_SUMMARY"
+          echo "- MCP connector URL: $URL/mcp" >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$URL" ] || { echo "::warning::No deployment URL from wrangler; set site.submit_endpoint by hand"; exit 0; }
+          python - <<'PY'
+          import os, re
+          url = os.environ["URL"].rstrip("/") + "/suggest"
+          text = open("config.yaml").read()
+          new = re.sub(r'(?m)^(\s*submit_endpoint:).*$', rf'\1 "{url}"', text)
+          open("config.yaml", "w").write(new)
+          print("changed" if new != text else "unchanged")
+          PY
+          if ! git diff --quiet config.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qm "bot: point the website form at the Worker" config.yaml
+            for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 5; done
+          fi
+      - name: Republish the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

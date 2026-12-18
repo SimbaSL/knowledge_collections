@@ -17,10 +17,11 @@ Data comes from `site/data/graph.json`, which `python -m kcbot site` builds from
 
 ## The "Add knowledge" form
 The form posts to the Cloudflare Worker in `worker/` (the same one the phone web form uses).
-1. Deploy the Worker (see `worker/README.md`).
-2. Decide who can send: invite codes only (default), or anyone with a name
-   (`OPEN_SUBMISSIONS = "true"` in `worker/wrangler.toml`, ideally with Turnstile).
-3. Put the Worker URL + `/suggest` in `config.yaml`:
+1. Deploy the Worker with Actions → **Deploy Worker** (see `worker/README.md`). It fills in the setting
+   below and republishes the site for you.
+2. Anyone can send with just a name (`OPEN_SUBMISSIONS = "true"` in `worker/wrangler.toml`). Add a
+   Turnstile secret if bots start sending junk; set it to `"false"` to require invite codes.
+3. If you deploy by hand instead, put the Worker URL + `/suggest` in `config.yaml`:
    ```yaml
    site:
      submit_endpoint: https://save-to-knowledge.YOU.workers.dev/suggest
