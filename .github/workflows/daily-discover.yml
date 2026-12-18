@@ -1,8 +1,10 @@
 name: Daily discover
 
 on:
-  schedule:
-    - cron: "0 0 * * *"   # 00:00 UTC every day; change to suit your time zone
+  # Paused until the source tokens (Instagram, TikTok, YouTube...) are set up.
+  # To resume the daily run, remove the "#" from the two lines below (00:00 UTC = 02:00 Helsinki).
+  # schedule:
+  #   - cron: "0 0 * * *"
   workflow_dispatch: {}
 
 permissions:
