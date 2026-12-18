@@ -4,7 +4,7 @@ Thanks for adding to the collection!
 
 **Quickest:** press **Add knowledge** on the website, or comment `/suggest https://...` on the
 [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1) with a note on why it's useful.
-The maintainer reviews suggestions daily. (README → "Contribute" lists all three ways.)
+The maintainer reviews suggestions daily. (README → "Contribute" lists every way.)
 
 **Full notes** come in as pull requests:
 

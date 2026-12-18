@@ -7,8 +7,8 @@ an LLM compiles the links into a connected wiki you can browse as a map.
 This repository (`knowledge_collections`) holds everything: the raw notes, the compiled wiki, the website
 and the bot that grows it.
 
-- **Browse the map:** the website draws every item and wiki page as a graph around the five perspectives
-  (after GitHub Pages is switched on: `https://simbasl.github.io/knowledge_collections/`).
+- **Browse and add on the website:** https://simbasl.github.io/knowledge_collections/ draws every item and
+  wiki page as a map around the five perspectives, and anyone can add a link there.
 - **Read it as files:** start at [`INDEX.md`](INDEX.md) (one line per source) or [`wiki/index.md`](wiki/index.md)
   (compiled concept and entity pages).
 - **Use it from any AI assistant (MCP):** search, read and suggest through MCP, remotely
@@ -19,15 +19,17 @@ and the bot that grows it.
 
 ## Contribute
 
-There are three ways to add knowledge, and AI assistants can add links too over MCP. Everything ends up
-in the same review queue, and nothing is published until the maintainer approves it.
+**The easiest way: the website.** Open https://simbasl.github.io/knowledge_collections/, tap
+**Add knowledge**, paste a link, say what you learned, pick the part of life it helps and add your name.
+No account needed. Every link is reviewed before it appears on the map.
 
-| | Who it's for | How |
-|---|---|---|
-| **1. The website** | Everyone. No account needed | Open the site, press **Add knowledge**, paste a link, say what you learned and pick which part of life it helps. |
-| **2. iPhone share sheet** | People who find things on their phone | Install the "Save to knowledge" Shortcut, then in any app tap **Share → Save to knowledge**. See [docs/iphone-shortcut.md](docs/iphone-shortcut.md) (maintainer) and [docs/share-with-others.md](docs/share-with-others.md) (friends with an invite code). |
-| **3. GitHub** | People comfortable with GitHub | Comment `/suggest https://...` with a note on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1), or open a pull request with a full note. See [CONTRIBUTING.md](CONTRIBUTING.md). |
-| **AI assistants (MCP)** | Anyone using Claude or another MCP client | Ask the assistant to "suggest this link to Better Human Knowledge"; it calls `suggest_link`. See [docs/mcp.md](docs/mcp.md). |
+On a phone, add the site to your Home Screen, or install the one-tap share shortcut that opens the site
+with the link filled in: [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
+
+Other ways, all landing in the same review queue:
+- **GitHub:** comment `/suggest https://...` on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1),
+  or open a pull request with a full note ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- **AI assistants (MCP):** ask Claude or another MCP client to suggest a link ([docs/mcp.md](docs/mcp.md)).
 
 ## How the knowledge is organised
 

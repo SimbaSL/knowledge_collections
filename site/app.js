@@ -22,6 +22,7 @@
   $("site-tagline").textContent = site.tagline || "";
   const repo = site.repo || "SimbaSL/knowledge_collections";
   $("contrib-link").href = `https://github.com/${repo}#contribute`;
+  $("contrib-link").target = "_blank";
 
   // Hubs are not in data.nodes as notes; they are the five perspectives.
   const nodes = data.nodes.map((d) => ({ ...d }));
@@ -218,7 +219,20 @@
   $("empty-add").addEventListener("click", openAdd);
   $("close-add").addEventListener("click", () => { $("add-panel").hidden = true; });
   $("f-name").value = localStorage.getItem("bhk-name") || "";
-  $("f-code").value = localStorage.getItem("bhk-code") || "";
+
+  // Open the form straight away when a share shortcut or bookmark sends ?url=… (or ?add).
+  const params = new URLSearchParams(location.search);
+  const shared = params.get("url") || (params.get("text") || "").match(/https?:\/\/\S+/)?.[0];
+  const draft = JSON.parse(localStorage.getItem("bhk-draft") || "null");
+  if (shared || params.has("add")) {
+    openAdd();
+    if (shared) $("f-url").value = shared;
+    if (params.get("title") && !$("f-note").value) $("f-note").placeholder = params.get("title");
+    history.replaceState(null, "", location.pathname);
+  } else if (draft) {
+    $("f-url").value = draft.url || "";
+    $("f-note").value = draft.note || "";
+  }
 
   if (site.turnstile_site_key) {
     const s = el("script", { src: "https://challenges.cloudflare.com/turnstile/v0/api.js", async: true });
@@ -231,26 +245,26 @@
     e.preventDefault();
     const status = $("add-status");
     if (!site.submit_endpoint) {
-      status.textContent = "The add form isn't connected yet. Use the iPhone shortcut or GitHub for now.";
+      status.textContent = "Sending isn't switched on yet. Your link is kept here, so try again later.";
+      localStorage.setItem("bhk-draft", JSON.stringify({ url: e.target.url.value, note: e.target.note.value }));
       return;
     }
     const f = e.target;
     const perspectives = [...f.querySelectorAll("input[name=perspectives]:checked")].map((i) => i.value);
     localStorage.setItem("bhk-name", f.name.value);
-    localStorage.setItem("bhk-code", f.code.value);
     status.textContent = "Sending…";
     try {
       const res = await fetch(site.submit_endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          url: f.url.value, note: f.note.value, name: f.name.value, code: f.code.value, perspectives,
+          url: f.url.value, note: f.note.value, name: f.name.value, perspectives,
           turnstile: (f.querySelector("[name='cf-turnstile-response']") || {}).value || "",
         }),
       });
       const j = await res.json();
       status.textContent = j.ok ? "Sent. It will appear on the map once it's reviewed." : j.error;
-      if (j.ok) { f.url.value = ""; f.note.value = ""; }
+      if (j.ok) { f.url.value = ""; f.note.value = ""; localStorage.removeItem("bhk-draft"); }
     } catch {
       status.textContent = "Couldn't reach the server. Check your connection and send again.";
     }

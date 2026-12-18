@@ -167,15 +167,16 @@ button{margin-top:1rem;background:#111;color:#fff;border:0}#msg{margin-top:1rem}
 <form id="f">
 <label for="url">Link</label><input id="url" name="url" type="url" required placeholder="https://...">
 <label for="note">Why is it useful? (optional)</label><textarea id="note" name="note" rows="3"></textarea>
-<label for="code">Invite code</label><input id="code" name="code" required autocomplete="off">
+<label for="name">Your name</label><input id="name" name="name" maxlength="40" autocomplete="nickname">
+<label for="code">Invite code (if you have one)</label><input id="code" name="code" autocomplete="off">
 <button>Send</button></form><p id="msg" role="status"></p>
 <script>
 const f=document.getElementById('f'),m=document.getElementById('msg'),c=document.getElementById('code');
-c.value=localStorage.getItem('kc-code')||'';
+c.value=localStorage.getItem('kc-code')||'';f.name.value=localStorage.getItem('kc-name')||'';
 const p=new URLSearchParams(location.search);if(p.get('url'))f.url.value=p.get('url');
-f.addEventListener('submit',async e=>{e.preventDefault();localStorage.setItem('kc-code',c.value);
+f.addEventListener('submit',async e=>{e.preventDefault();localStorage.setItem('kc-code',c.value);localStorage.setItem('kc-name',f.name.value);
 m.textContent='Sending…';const r=await fetch('suggest',{method:'POST',headers:{'content-type':'application/json'},
-body:JSON.stringify({url:f.url.value,note:f.note.value,code:c.value})});const j=await r.json();
+body:JSON.stringify({url:f.url.value,note:f.note.value,code:c.value,name:f.name.value})});const j=await r.json();
 m.textContent=j.ok?j.message:j.error;if(j.ok){f.url.value='';f.note.value=''}});
 </script></body></html>`;
 
