@@ -8,6 +8,16 @@ body:
       placeholder: Bachata
     validations:
       required: true
+  - type: checkboxes
+    attributes:
+      label: Perspectives
+      description: Which parts of life is this topic about?
+      options:
+        - label: eating
+        - label: sleeping
+        - label: exercise
+        - label: social
+        - label: learning
   - type: textarea
     attributes:
       label: Keywords

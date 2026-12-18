@@ -7,7 +7,7 @@ import os
 import re
 
 from . import gh, store
-from .config import STATE_DIR
+from .config import PERSPECTIVES, STATE_DIR
 
 # One file per suggestion, so suggestions arriving at the same time never conflict when pushed.
 SUGGESTIONS_DIR = STATE_DIR / "suggestions"
@@ -31,10 +31,19 @@ def put(item: dict) -> None:
     _path(item["url"]).write_text(json.dumps(item, indent=1) + "\n")
 
 
+def parse_perspectives(body: str) -> list[str]:
+    """Perspectives hinted with a `perspectives: eating, social` line (the website sends one)."""
+    m = re.search(r"^\s*perspectives:\s*(.+)$", body or "", re.I | re.M)
+    if not m:
+        return []
+    return [p for p in PERSPECTIVES if p in {x.strip().lower() for x in m.group(1).split(",")}]
+
+
 def parse(body: str) -> tuple[list[str], str, str]:
     """Return (urls, by, note) from a `/suggest` or `/add` comment.
 
-    Format: first line `/suggest URL [URL...]`, optional `from: Name` line, the rest is the note.
+    Format: first line `/suggest URL [URL...]`, optional `from: Name` and `perspectives: a, b` lines,
+    the rest is the note.
     """
     lines = (body or "").strip().splitlines()
     if not lines:
@@ -45,12 +54,14 @@ def parse(body: str) -> tuple[list[str], str, str]:
         m = re.match(r"^\s*from:\s*(.{1,60})$", line, re.I)
         if m and not by:
             by = m.group(1).strip()
+        elif re.match(r"^\s*perspectives:", line, re.I):
+            continue
         else:
             note_lines.append(line)
     return urls, by, "\n".join(note_lines).strip()[:1000]
 
 
-def add(urls: list[str], by: str, note: str) -> tuple[list[str], list[str]]:
+def add(urls: list[str], by: str, note: str, perspectives: list[str] | None = None) -> tuple[list[str], list[str]]:
     """Queue URLs. Returns (queued, skipped-with-reason)."""
     queue = load()
     known = set(store.load_seen()) | store.existing_urls() | {store.normalize_url(q["url"]) for q in queue}
@@ -65,7 +76,7 @@ def add(urls: list[str], by: str, note: str) -> tuple[list[str], list[str]]:
         if used >= MAX_PER_PERSON_PER_DAY:
             skipped.append(f"{url} (daily limit of {MAX_PER_PERSON_PER_DAY} suggestions reached)")
             continue
-        item = {"url": url, "by": by, "note": note, "date": today}
+        item = {"url": url, "by": by, "note": note, "date": today, "perspectives": perspectives or []}
         put(item)
         queue.append(item)
         known.add(key)
@@ -96,7 +107,7 @@ def handle_comment_env() -> None:
     if not urls:
         gh.comment(number, "No link found. Use `/suggest https://...` with an optional note on the next lines.")
         return
-    queued, skipped = add(urls, by, note)
+    queued, skipped = add(urls, by, note, parse_perspectives(body))
     if queued and not skipped and comment_id:
         gh.react(int(comment_id), "+1")  # quiet acknowledgement instead of a reply
         return

@@ -9,7 +9,7 @@ import sys
 import traceback
 from dataclasses import asdict
 
-from . import budget, discover, gh, store, suggest, topics
+from . import budget, discover, gh, store, suggest, topics, wiki
 from .config import PENDING_PATH, ROOT
 from .process import Item, process
 
@@ -65,6 +65,7 @@ def run_items(items: list[Item]) -> tuple[list[str], list[str]]:
             path = process(it)
             if path:
                 saved.append(f"- [{it.title or it.url}]({it.url}) → `{path.relative_to(ROOT).as_posix()}`")
+                compile_wiki(path)
             else:
                 saved.append(f"- {it.url} (already in the collection)")
         except budget.BudgetExceeded as e:
@@ -82,7 +83,22 @@ def run_items(items: list[Item]) -> tuple[list[str], list[str]]:
     return saved, failed
 
 
+def compile_wiki(path) -> None:
+    """Update the wiki from a new note. The note is already saved, so failures here never lose it."""
+    try:
+        pages = wiki.ingest(path)
+        print(f"[wiki] {path.name}: {', '.join(p.stem for p in pages)}")
+    except budget.BudgetExceeded as e:
+        print(f"[wiki] queued {path.name}: {e}", file=sys.stderr)
+        wiki.queue(path)
+    except Exception:
+        traceback.print_exc()
+        wiki.queue(path)
+
+
 def run_pending() -> None:
+    for path in wiki.take_queue():
+        compile_wiki(path)
     items = load_pending()
     if not items:
         return
@@ -129,8 +145,13 @@ def cmd_comment() -> None:
             gh.comment(number, f"No valid item numbers found. Use e.g. `/approve 1 3 5` (1-{len(data)}) or `/approve all`.")
             return
         chosen = [d for d in data if d["n"] in args]
+        try:
+            persp = {t.name: t.perspectives for t in topics.load_topics()}
+        except Exception:
+            persp = {}
         items = [Item(url=d["url"], type=d["type"], title=d["title"], why=d["why"], tags=d["tags"],
-                      source=d.get("source", "daily"), snippet=d.get("snippet", "")) for d in chosen]
+                      source=d.get("source", "daily"), snippet=d.get("snippet", ""),
+                      perspectives=d.get("perspectives") or persp.get(d.get("topic", ""), [])) for d in chosen]
         for d in data:
             store.mark_seen(seen, d["url"], "approved" if d["n"] in args else "skipped")
 
@@ -168,6 +189,12 @@ def main(argv: list[str] | None = None) -> None:
     ts = tsub.add_parser("set", help="change a topic, e.g. bachata min_views=300000")
     ts.add_argument("spec", nargs="+")
     tsub.add_parser("from-issue", help="create a topic from a 'New topic' issue form (reads env)")
+    w = sub.add_parser("wiki", help="the compiled concept/entity wiki")
+    wsub = w.add_subparsers(dest="wiki_cmd", required=True)
+    wi = wsub.add_parser("ingest", help="compile one or more notes into the wiki")
+    wi.add_argument("notes", nargs="+")
+    wsub.add_parser("index", help="rebuild wiki/index.md")
+    sub.add_parser("site", help="build the website data (site/data/graph.json)")
     sub.add_parser("budget", help="show today's Claude API spend")
     sub.add_parser("reindex", help="rebuild INDEX.md from the notes")
     sub.add_parser("validate", help="check every note has the required frontmatter")
@@ -190,6 +217,16 @@ def main(argv: list[str] | None = None) -> None:
             print(topics.apply_set_command(" ".join(args.spec)))
         elif args.topic_cmd == "from-issue":
             topics.from_issue_env()
+    elif args.cmd == "wiki":
+        if args.wiki_cmd == "ingest":
+            from pathlib import Path
+            for n in args.notes:
+                compile_wiki(Path(n).resolve())
+        else:
+            print(wiki.rebuild_index())
+    elif args.cmd == "site":
+        from . import site
+        print(site.build())
     elif args.cmd == "budget":
         print(budget.current().summary())
     elif args.cmd == "comment":

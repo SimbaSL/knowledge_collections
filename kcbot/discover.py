@@ -109,7 +109,8 @@ def issue_body(date: str, groups: list[tuple[Topic, list[tuple[sources.Candidate
             lines.append(f"{p.why}  ")
             lines.append(f"_Tags: {', '.join(p.tags)}_\n")
             data.append({"n": n, "url": c.url, "title": c.title, "type": p.type, "why": p.why, "tags": p.tags,
-                         "topic": c.topic, "source": c.source, "snippet": c.snippet[:500]})
+                         "topic": c.topic, "source": c.source, "snippet": c.snippet[:500],
+                         "perspectives": c.meta.get("perspectives") or []})
     if spend:
         lines.append(f"<sub>Claude API spend: {spend}</sub>")
     owner = os.environ.get("GITHUB_REPOSITORY", "/").split("/")[0]
@@ -137,7 +138,8 @@ def run(dry_run: bool = False) -> None:
         picks = []
         for i, q in enumerate(queued):
             c = sources.Candidate(title=q["url"], url=q["url"], type=sources.guess_type(q["url"]),
-                                  source=f"suggested by {q['by']}", snippet=q.get("note", ""))
+                                  source=f"suggested by {q['by']}", snippet=q.get("note", ""),
+                                  meta={"perspectives": q.get("perspectives") or []})
             # Contributor text: one line, no @mentions, no HTML comments that could fake bot data.
             why = " ".join((q.get("note") or "No note.").split()).replace("@", "@\u200b").replace("<!--", "")
             picks.append((c, Pick(candidate_id=i, type=c.type, why=why, tags=["suggested"])))

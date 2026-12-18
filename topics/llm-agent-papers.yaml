@@ -1,5 +1,6 @@
 # Hot agent / LLM papers from well-known research institutions only.
 name: LLM and agent papers
+perspectives: [learning]
 keywords: [agent, agentic, llm, language model, reasoning, tool use]
 sources: [hf_papers, arxiv]
 criteria:

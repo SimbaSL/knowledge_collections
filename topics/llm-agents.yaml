@@ -1,5 +1,6 @@
 # Example topic. Copy this file or run `python -m kcbot topic add`.
 name: LLM agents
+perspectives: [learning]
 keywords: [llm agent, agentic workflow, tool use]
 sources: [github, hackernews, youtube, web_search]
 criteria:

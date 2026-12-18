@@ -1,5 +1,6 @@
 # Example social topic. Needs the instagram/tiktok sources configured (see README).
 name: Bachata
+perspectives: [exercise, social]
 keywords: [bachata, bachatasensual, bachatadance]
 sources: [tiktok, instagram, youtube]
 criteria:

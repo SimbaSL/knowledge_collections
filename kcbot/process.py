@@ -8,10 +8,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from . import gh, llm, store
-from .config import ROOT
+from .config import PERSPECTIVES, ROOT
 from .sources import guess_type
 
 UA = {"User-Agent": "Mozilla/5.0 (knowledge-collections-bot)"}
@@ -27,6 +29,7 @@ class Item:
     why: str = ""  # reason from the daily pick, or from /add
     tags: list[str] = field(default_factory=list)
     source: str = "manual"
+    perspectives: list[str] = field(default_factory=list)  # from the topic; Claude adds more if they fit
     snippet: str = ""  # text known from discovery (e.g. an X post); used when the page can't be fetched
 
 
@@ -40,6 +43,8 @@ class RepoNote(BaseModel):
     how_to_use: str = Field(description="Short install/usage pointers grounded in the README, markdown allowed")
     caveats: list[str] = Field(description="License, maturity, maintenance or quality caveats")
     tags: list[str] = Field(description="3-6 short lowercase kebab-case tags")
+    perspectives: list[Literal["eating", "sleeping", "exercise", "social", "learning"]] = Field(
+        description="Which of the five life perspectives this item helps with (one or more)")
 
 
 class ContentNote(BaseModel):
@@ -51,10 +56,14 @@ class ContentNote(BaseModel):
                     "code snippets, pitfalls, and when to use them. Empty string if nothing is actionable."
     )
     tags: list[str] = Field(description="3-6 short lowercase kebab-case tags")
+    perspectives: list[Literal["eating", "sleeping", "exercise", "social", "learning"]] = Field(
+        description="Which of the five life perspectives this item helps with (one or more)")
 
 
 SYSTEM = (
-    "You write concise, accurate knowledge-base notes for an AI researcher/engineer who works in Python. "
+    "You write concise, accurate notes for Better Human Knowledge, a community knowledge base about living "
+    "better across five perspectives: eating, sleeping, exercise, social life and learning (learning includes "
+    "AI and technical research). "
     "Only state what the source supports. Prefer specifics (numbers, file paths, API names) over generalities."
 )
 
@@ -69,6 +78,11 @@ def _merge_tags(*groups: list[str]) -> list[str]:
             if t and t not in out:
                 out.append(t)
     return out[:8]
+
+
+def _perspectives(item: Item, n) -> list[str]:
+    out = [p for p in [*item.perspectives, *getattr(n, "perspectives", [])] if p in PERSPECTIVES]
+    return list(dict.fromkeys(out)) or ["learning"]
 
 
 def _clip(text: str) -> tuple[str, bool]:
@@ -108,6 +122,7 @@ def process_repo(item: Item) -> Path:
         "url": info["html_url"],
         "type": "repo",
         "tags": _merge_tags(item.tags, n.tags),
+        "perspectives": _perspectives(item, n),
         "date": date,
         "source": item.source,
         "fork": fork_url,
@@ -205,6 +220,7 @@ def process_video(item: Item) -> Path:
         "url": item.url,
         "type": "video",
         "tags": _merge_tags(item.tags, n.tags),
+        "perspectives": _perspectives(item, n),
         "date": date,
         "source": item.source,
         "channel": meta.get("author_name", ""),
@@ -292,6 +308,7 @@ def process_post(item: Item) -> Path:
         "url": item.url,
         "type": typ,
         "tags": _merge_tags(item.tags, n.tags),
+        "perspectives": _perspectives(item, n),
         "date": date,
         "source": item.source,
         "summary_line": n.summary_line,

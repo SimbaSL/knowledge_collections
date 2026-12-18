@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import yaml
 
-from .config import INDEX_PATH, NOTES_DIR, SEEN_PATH, TYPE_DIRS
+from .config import INDEX_PATH, NOTES_DIR, PERSPECTIVES, SEEN_PATH, TYPE_DIRS
 
 _TRACKING = re.compile(r"^(utm_|ref$|ref_src$|source$|fbclid$|gclid$|si$|feature$)")
 
@@ -87,6 +87,9 @@ def validate_notes() -> list[str]:
             problems.append(f"{rel}: type must be one of {', '.join(TYPE_DIRS)}")
         elif fm.get("type") and p.parent.name != TYPE_DIRS[fm["type"]]:
             problems.append(f"{rel}: a {fm['type']} note belongs in notes/{TYPE_DIRS[fm['type']]}/")
+        bad = [x for x in fm.get("perspectives") or [] if x not in PERSPECTIVES]
+        if bad:
+            problems.append(f"{rel}: unknown perspectives {', '.join(map(str, bad))}; use {', '.join(PERSPECTIVES)}")
         if fm.get("url"):
             key = normalize_url(fm["url"])
             if key in urls:

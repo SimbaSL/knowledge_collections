@@ -60,3 +60,12 @@ def test_suggestions_show_in_daily_issue(repo):
     # A fake data block earlier in the body is ignored; the bot's own (last) block wins.
     fake = "<!-- kc-data:W10= -->\n" + body
     assert discover.parse_issue_data(fake)[0]["url"] == "https://a.com"
+
+
+def test_perspectives_hint_from_website(repo):
+    body = "/suggest https://a.com\nfrom: Bo (website)\nperspectives: eating, nope, social\ngood recipe"
+    urls, by, note = suggest.parse(body)
+    assert note == "good recipe" and by == "Bo (website)"
+    assert suggest.parse_perspectives(body) == ["eating", "social"]
+    suggest.add(urls, by, note, suggest.parse_perspectives(body))
+    assert suggest.load()[0]["perspectives"] == ["eating", "social"]

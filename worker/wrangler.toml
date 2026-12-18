@@ -5,7 +5,11 @@ compatibility_date = "2026-12-01"
 [vars]
 REPO = "SimbaSL/knowledge_collections"
 INBOX_ISSUE = "1"
+# "true" lets website visitors send links with just their name (still reviewed by you).
+OPEN_SUBMISSIONS = "false"
+# ALLOWED_ORIGIN = "https://simbasl.github.io"
 
 # Secrets (set with `npx wrangler secret put NAME`, never commit them):
 #   GITHUB_TOKEN  fine-grained token, this repo only, Issues: Read and write
 #   INVITES       {"k7f2-anna": "Anna", "p9x1-ben": "Ben"}
+#   TURNSTILE_SECRET  optional, Cloudflare Turnstile secret key for open submissions

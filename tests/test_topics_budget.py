@@ -104,13 +104,13 @@ def test_issue_form():
 
 
 def test_wizard(topics_dir, monkeypatch):
-    answers = iter(["Salsa", "salsa, salsaon2", "tiktok,youtube", "24", "200000", "5000", "", "", "all",
+    answers = iter(["Salsa", "exercise,social", "salsa, salsaon2", "tiktok,youtube", "24", "200000", "5000", "", "", "all",
                     "Only on2", "3", "0.2"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     path = topics.wizard()
     t = config.Topic.from_dict(__import__("yaml").safe_load(open(path)))
     assert t.keywords == ["salsa", "salsaon2"] and t.criteria.min_likes == 5000 and t.criteria.match == "all"
-    assert t.picks == 3 and t.budget_eur == 0.2
+    assert t.picks == 3 and t.budget_eur == 0.2 and t.perspectives == ["exercise", "social"]
 
 
 def test_budget_records_and_blocks(tmp_path):

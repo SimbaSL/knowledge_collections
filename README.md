@@ -1,16 +1,46 @@
-# knowledge_collections
+# Better Human Knowledge
 
-A curated, AI-readable knowledge base of repos, papers, posts and videos, plus the bot that grows it.
+Crowdsourced knowledge for living better, organised around five parts of life: **eating, sleeping,
+exercise, social life and learning**. Anyone can add what helped them; a maintainer reviews every link;
+an LLM compiles the links into a connected wiki you can browse as a map.
 
-- **Read it:** start at [`INDEX.md`](INDEX.md), one line per item with tags.
-- **Notes:** [`notes/`](notes), one markdown file per item with frontmatter (`url`, `type`, `tags`, `date`),
-  a summary, key takeaways, a "For Claude Code" section, and the transcript or full text.
-- **Contribute:** see [CONTRIBUTING.md](CONTRIBUTING.md).
+This repository (`knowledge_collections`) holds everything: the raw notes, the compiled wiki, the website
+and the bot that grows it.
+
+- **Browse the map:** the website draws every item and wiki page as a graph around the five perspectives
+  (after GitHub Pages is switched on: `https://simbasl.github.io/knowledge_collections/`).
+- **Read it as files:** start at [`INDEX.md`](INDEX.md) (one line per source) or [`wiki/index.md`](wiki/index.md)
+  (compiled concept and entity pages).
+- **Open it in Obsidian:** clone the repo and open the folder as a vault, see [docs/obsidian.md](docs/obsidian.md).
 - **Use it from Claude Code:** see [docs/claude-global-rule.md](docs/claude-global-rule.md).
-- **Save from your iPhone:** share any link to the bot, see [docs/iphone-shortcut.md](docs/iphone-shortcut.md).
-- **Suggest a link:** comment `/suggest <link>` on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1),
-  or use the web form, see [docs/share-with-others.md](docs/share-with-others.md). The maintainer reviews
-  every suggestion.
+
+## Contribute
+
+There are three ways to add knowledge. All three end up in the same review queue, and nothing is
+published until the maintainer approves it.
+
+| | Who it's for | How |
+|---|---|---|
+| **1. The website** | Everyone. No account needed | Open the site, press **Add knowledge**, paste a link, say what you learned and pick which part of life it helps. |
+| **2. iPhone share sheet** | People who find things on their phone | Install the "Save to knowledge" Shortcut, then in any app tap **Share → Save to knowledge**. See [docs/iphone-shortcut.md](docs/iphone-shortcut.md) (maintainer) and [docs/share-with-others.md](docs/share-with-others.md) (friends with an invite code). |
+| **3. GitHub** | People comfortable with GitHub | Comment `/suggest https://...` with a note on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1), or open a pull request with a full note. See [CONTRIBUTING.md](CONTRIBUTING.md). |
+
+## How the knowledge is organised
+
+Three layers, in the spirit of Andrej Karpathy's "LLM wiki" idea:
+
+1. **Raw sources** in [`notes/`](notes): one markdown file per repo, video, post or paper, with frontmatter
+   (`title, url, type, tags, date, summary_line, perspectives`), a summary, key takeaways and the
+   transcript or full text. Once written, the bot never edits them.
+2. **The wiki** in [`wiki/`](wiki): concept pages (`wiki/concepts/`, ideas and practices such as
+   "sleep pressure") and entity pages (`wiki/entities/`, specific people, tools, foods, dance styles).
+   Each time a note is approved, Claude reads it next to the related pages and rewrites those pages to
+   include the new facts, with links back to every source. [`wiki/index.md`](wiki/index.md) lists every page
+   by perspective; [`wiki/log.md`](wiki/log.md) records each ingest and which pages it created or updated.
+3. **Views** on top: `INDEX.md`, the website's graph, and Obsidian's graph and backlinks.
+
+Every note and wiki page has `perspectives:` in its frontmatter, one or more of
+`eating, sleeping, exercise, social, learning`. Each topic sets a default (`perspectives:` in `topics/*.yaml`).
 
 ## How the daily bot works
 
@@ -86,6 +116,11 @@ Repository → **Settings → Secrets and variables → Actions → New reposito
 | `IG_ACCESS_TOKEN`, `IG_USER_ID` | optional | Instagram Graph API token and your Instagram Business/Creator account id, enables the `instagram` source (30 hashtags per 7 days, likes but no views) |
 
 Then add your topics and run **Actions → Daily discover → Run workflow** once to test.
+
+**Website:** Settings → Pages → Source: **GitHub Actions**. The "Website" workflow then rebuilds the site
+whenever notes or the wiki change. To let visitors add links from the site, deploy the Worker in
+[`worker/`](worker/README.md) and put its URL in `config.yaml` → `site.submit_endpoint`.
+More in [docs/website.md](docs/website.md).
 
 ## Topics and budget
 

@@ -11,3 +11,11 @@ profile: >
   AI researcher and engineer, mainly Python. Wants practical, high-signal material:
   code that can be reused in products, strong papers, and clear explanations.
   Skip hype, listicles, and beginner tutorials.
+
+# Public website (GitHub Pages). See docs/website.md.
+site:
+  title: Better Human Knowledge          # placeholder name, change any time
+  tagline: Crowdsourced knowledge for eating, sleeping, exercise, social life and learning.
+  repo: SimbaSL/knowledge_collections
+  submit_endpoint: ""                    # your Worker URL + /suggest, e.g. https://save-to-knowledge.<you>.workers.dev/suggest
+  turnstile_site_key: ""                 # optional Cloudflare Turnstile site key (spam protection for the Add form)

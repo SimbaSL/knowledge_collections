@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { cleanNote, cleanUrl, commentBody, parseInvites } from "../src/index.js";
+import worker, { cleanName, cleanNote, cleanPerspectives, cleanUrl, commentBody, parseInvites } from "../src/index.js";
 
 const env = {
   GITHUB_TOKEN: "t",
@@ -82,4 +82,44 @@ test("GitHub failure is reported", async (t) => {
 test("GET / serves the form page", async () => {
   const res = await worker.fetch(new Request("https://w.example/"), env);
   assert.match(await res.text(), /Save to knowledge/);
+});
+
+test("no code and open submissions off is refused", async (t) => {
+  const f = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+  const res = await worker.fetch(post({ url: "https://a.com", name: "Bo" }), env);
+  assert.equal(res.status, 403);
+  assert.equal(f.mock.callCount(), 0);
+});
+
+test("open submissions need a name and carry perspectives", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push({ url, init });
+    return new Response("{}", { status: 201 });
+  });
+  const open = { ...env, OPEN_SUBMISSIONS: "true" };
+  let res = await worker.fetch(post({ url: "https://a.com" }), open);
+  assert.equal(res.status, 400);
+  res = await worker.fetch(post({ url: "https://a.com", name: "Bo @x", perspectives: ["sleeping", "nope", "eating"], note: "hi" }), open);
+  assert.equal(res.status, 200);
+  assert.equal(JSON.parse(calls[0].init.body).body,
+    "/suggest https://a.com/\nfrom: Bo x (website)\nperspectives: eating, sleeping\nhi");
+});
+
+test("turnstile is checked when a secret is set", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("turnstile")) return new Response(JSON.stringify({ success: false }));
+    return new Response("{}", { status: 201 });
+  });
+  const res = await worker.fetch(post({ url: "https://a.com", name: "Bo", turnstile: "bad" }),
+    { ...env, OPEN_SUBMISSIONS: "true", TURNSTILE_SECRET: "s" });
+  assert.equal(res.status, 403);
+  assert.equal(calls.length, 1);
+});
+
+test("helpers clean names and perspectives", () => {
+  assert.equal(cleanName(" Ann\n<b> "), "Ann b");
+  assert.deepEqual(cleanPerspectives("social, LEARNING,x"), ["social", "learning"]);
 });

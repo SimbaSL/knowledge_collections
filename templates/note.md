@@ -6,6 +6,7 @@ tags: [llm-agents, evaluation]
 date: 2026-12-15      # date added
 source: manual        # manual | daily | github | arxiv | ...
 summary_line: One line (<= 120 chars) that goes into INDEX.md
+perspectives: [learning]   # one or more of: eating, sleeping, exercise, social, learning
 ---
 
 # Title

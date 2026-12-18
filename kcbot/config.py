@@ -22,6 +22,11 @@ REVIEW_LABEL = "daily-picks"
 
 TYPE_DIRS = {"repo": "repos", "video": "videos", "post": "posts", "paper": "papers"}
 
+# The five perspectives of Better Human Knowledge. Every note and wiki page belongs to one or more.
+PERSPECTIVES = ("eating", "sleeping", "exercise", "social", "learning")
+WIKI_DIR = ROOT / "wiki"
+SITE_DIR = ROOT / "site"
+
 # Every source the bot knows. Topics pick from these.
 ALL_SOURCES = ("github", "hackernews", "arxiv", "hf_papers", "youtube", "web_search", "rss", "news", "x",
                "instagram", "tiktok")
@@ -70,6 +75,7 @@ class Topic:
     picks: int | None = None  # how many daily picks this topic gets (default: share of daily_count)
     budget_eur: float | None = None  # optional per-topic daily cap (inside the global cap)
     institutions: list[str] = field(default_factory=list)  # papers: keep only these affiliations
+    perspectives: list[str] = field(default_factory=lambda: ["learning"])  # default for this topic's notes
     feeds: list[str] = field(default_factory=list)  # rss: RSS/Atom feed URLs (blogs, news sites, Substack)
     sites: list[str] = field(default_factory=list)  # web_search: only search these domains
     accounts: list[str] = field(default_factory=list)  # x: only posts from these @handles
@@ -96,6 +102,7 @@ class Topic:
             picks=int(d["picks"]) if d.get("picks") else None,
             budget_eur=float(d["budget_eur"]) if d.get("budget_eur") is not None else None,
             institutions=[str(i) for i in d.get("institutions") or []],
+            perspectives=[p for p in (d.get("perspectives") or ["learning"]) if p in PERSPECTIVES] or ["learning"],
             feeds=[str(i) for i in d.get("feeds") or []],
             sites=[str(i) for i in d.get("sites") or []],
             accounts=[str(i).lstrip("@") for i in d.get("accounts") or []],
@@ -104,7 +111,8 @@ class Topic:
         )
 
     def to_dict(self) -> dict:
-        d = {"name": self.name, "keywords": self.keywords, "sources": self.sources}
+        d = {"name": self.name, "perspectives": self.perspectives, "keywords": self.keywords,
+             "sources": self.sources}
         if self.criteria.to_dict():
             d["criteria"] = self.criteria.to_dict()
         if self.ranking:
@@ -129,7 +137,8 @@ class Topic:
         return path
 
     def describe(self) -> str:
-        bits = [f"sources: {', '.join(self.sources)}", f"criteria: {self.criteria.describe()}"]
+        bits = [f"perspectives: {', '.join(self.perspectives)}", f"sources: {', '.join(self.sources)}",
+                f"criteria: {self.criteria.describe()}"]
         if self.picks:
             bits.append(f"picks: {self.picks}")
         if self.budget_eur is not None:
@@ -153,6 +162,7 @@ class Config:
     daily_cap_eur: float
     usd_to_eur: float
     topics: list[Topic]
+    site: dict = field(default_factory=dict)
 
     def topic(self, name_or_slug: str) -> Topic | None:
         key = name_or_slug.strip().lower()
@@ -189,4 +199,5 @@ def load_config(path: Path | None = None, topics_dir: Path | None = None) -> Con
         daily_cap_eur=float(budget.get("daily_cap_eur", 1.0)),
         usd_to_eur=float(budget.get("usd_to_eur", 0.92)),
         topics=topics,
+        site=dict(raw.get("site") or {}),
     )

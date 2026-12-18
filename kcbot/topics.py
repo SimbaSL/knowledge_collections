@@ -6,10 +6,10 @@ import re
 import shlex
 
 from . import gh
-from .config import ALL_SOURCES, CRITERIA_KEYS, DEFAULT_SOURCES, Criteria, Topic, load_topics
+from .config import ALL_SOURCES, CRITERIA_KEYS, DEFAULT_SOURCES, PERSPECTIVES, Criteria, Topic, load_topics
 
 SET_HELP = (
-    "Usage: `/set <topic> key=value ...`. Keys: `keywords=a,b`, `sources=tiktok,instagram`, "
+    "Usage: `/set <topic> key=value ...`. Keys: `perspectives=exercise,social`, `keywords=a,b`, `sources=tiktok,instagram`, "
     "`window_hours=24`, `min_views=500000`, `min_likes=10000`, `min_comments`, `min_stars`, `min_points`, "
     "`min_reposts`, `match=any|all`, `picks=5`, `budget_eur=0.4`, `institutions=OpenAI,Google DeepMind`, "
     "`feeds=https://a.com/rss,https://b.substack.com/feed`, `sites=openai.com,deepmind.google`, "
@@ -17,7 +17,7 @@ SET_HELP = (
     '`ranking="free text"`, `enabled=false`. Use `key=none` to clear a value.'
 )
 
-_LIST_KEYS = {"keywords", "sources", "institutions", "feeds", "sites", "accounts"}
+_LIST_KEYS = {"keywords", "sources", "institutions", "feeds", "sites", "accounts", "perspectives"}
 _CRITERIA = {"window_hours", "match", *CRITERIA_KEYS}
 
 
@@ -36,6 +36,10 @@ def apply_changes(t: Topic, changes: dict[str, str]) -> list[str]:
                 bad = [s for s in items if s not in ALL_SOURCES]
                 if bad:
                     raise ValueError(f"unknown source(s) {', '.join(bad)}; choose from {', '.join(ALL_SOURCES)}")
+            if key == "perspectives":
+                bad = [x for x in items if x not in PERSPECTIVES]
+                if bad or not items:
+                    raise ValueError(f"perspectives must be some of {', '.join(PERSPECTIVES)}")
             if key == "accounts":
                 items = [i.lstrip("@") for i in items]
             setattr(t, key, items)
@@ -100,6 +104,7 @@ def wizard() -> str:
     if not name:
         raise SystemExit("A topic needs a name")
     t = Topic(name=name)
+    apply_changes(t, {"perspectives": _ask(f"Perspectives ({', '.join(PERSPECTIVES)}), comma-separated", "learning")})
     t.keywords = [k.strip() for k in _ask("Search keywords / hashtags, comma-separated", name).split(",") if k.strip()]
     print(f"Sources available: {', '.join(ALL_SOURCES)}")
     src = _ask("Sources, comma-separated", ",".join(DEFAULT_SOURCES))
@@ -140,7 +145,7 @@ def wizard() -> str:
 # ---------- GitHub issue form ----------
 
 _FORM_FIELDS = {
-    "topic name": "name", "keywords": "keywords", "sources": "sources", "time window (hours)": "window_hours",
+    "topic name": "name", "perspectives": "perspectives", "keywords": "keywords", "sources": "sources", "time window (hours)": "window_hours",
     "minimum views": "min_views", "minimum likes": "min_likes", "minimum github stars": "min_stars",
     "minimum hacker news points": "min_points", "match": "match", "institutions": "institutions",
     "ranking criteria": "ranking", "picks per day": "picks", "daily budget (eur)": "budget_eur",
@@ -156,7 +161,7 @@ def parse_issue_form(body: str) -> dict[str, str]:
         answer = answer.strip()
         if not key or answer in ("_No response_", "None"):
             continue
-        if key == "sources":  # checkboxes: "- [x] tiktok"
+        if key in ("sources", "perspectives"):  # checkboxes: "- [x] tiktok"
             picked = re.findall(r"- \[[xX]\]\s*(\S+)", answer)
             answer = ",".join(picked) if picked else answer
         out[key] = ",".join(x.strip() for x in answer.splitlines() if x.strip()) \

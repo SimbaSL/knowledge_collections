@@ -76,10 +76,11 @@ def test_post_note_and_index(tmp_repo, monkeypatch):
     monkeypatch.setattr(process, "fetch_text", lambda url: ("Great Post", "Body text about agents."))
     monkeypatch.setattr(process.llm, "structured", lambda *a, **k: process.ContentNote(
         summary_line="How agents plan", summary="S", key_takeaways=["k1", "k2"],
-        for_claude_code="Use a planner.", tags=["Agents", "planning"]))
+        for_claude_code="Use a planner.", tags=["Agents", "planning"], perspectives=["learning"]))
     path = process.process(process.Item(url="https://blog.x.com/p", why="for my paper", tags=["llm agents"]))
     fm = store.read_frontmatter(path)
     assert fm["type"] == "post" and fm["tags"] == ["llm-agents", "agents", "planning"]
+    assert fm["perspectives"] == ["learning"]
     assert path.parent.name == "posts"
     text = path.read_text()
     assert "## For Claude Code" in text and "for my paper" in text
@@ -98,7 +99,7 @@ def test_video_note_without_transcript(tmp_repo, monkeypatch):
     monkeypatch.setattr(process, "youtube_transcript", boom)
     monkeypatch.setattr(process, "fetch_text", lambda url: ("", "description"))
     monkeypatch.setattr(process.llm, "structured", lambda *a, **k: process.ContentNote(
-        summary_line="x", summary="S", key_takeaways=["k"], for_claude_code="", tags=["talk"]))
+        summary_line="x", summary="S", key_takeaways=["k"], for_claude_code="", tags=["talk"], perspectives=["exercise"]))
     path = process.process(process.Item(url="https://youtu.be/abc"))
     fm = store.read_frontmatter(path)
     assert fm["type"] == "video" and fm["transcript"] is False and fm["channel"] == "Lab"

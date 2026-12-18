@@ -1,6 +1,7 @@
 // "Save to knowledge" endpoint for people without GitHub accounts.
 //
-// POST /suggest  {url, note?, code}  (JSON or form) -> posts `/suggest <url>` on the Inbox issue.
+// POST /suggest  {url, note?, code?, name?, perspectives?, turnstile?} (JSON or form)
+//                -> posts `/suggest <url>` on the Inbox issue.
 // GET  /         a small mobile page with the same form (works in any phone browser).
 //
 // The GitHub token lives only here (Worker secret). Contributors get personal invite codes;
@@ -11,6 +12,9 @@
 //   INVITES       JSON object {"code": "Display name", ...}
 //   REPO          "SimbaSL/knowledge_collections"
 //   INBOX_ISSUE   "1"
+//   OPEN_SUBMISSIONS  "true" lets anyone send with just a name (the website's form); invite codes still work
+//   TURNSTILE_SECRET  optional Cloudflare Turnstile secret; when set, open submissions must pass it
+//   ALLOWED_ORIGIN    optional, e.g. "https://simbasl.github.io" (default "*")
 
 const MAX_URL = 2000;
 const MAX_NOTE = 1000;
@@ -50,9 +54,32 @@ export function cleanNote(value) {
     .slice(0, MAX_NOTE);
 }
 
-export function commentBody(url, name, note) {
+export const PERSPECTIVES = ["eating", "sleeping", "exercise", "social", "learning"];
+
+export function cleanPerspectives(value) {
+  const list = Array.isArray(value) ? value : String(value || "").split(",");
+  const wanted = new Set(list.map((p) => String(p).trim().toLowerCase()));
+  return PERSPECTIVES.filter((p) => wanted.has(p));
+}
+
+export function cleanName(value) {
+  return String(value || "").replace(/[\r\n@<>`]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
+export function commentBody(url, name, note, perspectives = []) {
   const safeName = String(name).replace(/[\r\n]/g, " ").slice(0, 60);
-  return `/suggest ${url}\nfrom: ${safeName}${note ? `\n${note}` : ""}`;
+  const persp = perspectives.length ? `\nperspectives: ${perspectives.join(", ")}` : "";
+  return `/suggest ${url}\nfrom: ${safeName}${persp}${note ? `\n${note}` : ""}`;
+}
+
+async function verifyTurnstile(token, secret, ip) {
+  const form = new FormData();
+  form.append("secret", secret);
+  form.append("response", String(token || ""));
+  if (ip) form.append("remoteip", ip);
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+  const out = await res.json().catch(() => ({}));
+  return Boolean(out.success);
 }
 
 async function readInput(request) {
@@ -62,10 +89,12 @@ async function readInput(request) {
   return Object.fromEntries(form.entries());
 }
 
+let ORIGIN = "*";
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" },
+    headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": ORIGIN },
   });
 }
 
@@ -77,11 +106,23 @@ async function suggest(request, env) {
     return json({ ok: false, error: "Send JSON or a form with url, note and code." }, 400);
   }
   const invites = parseInvites(env.INVITES);
-  const name = invites[String(input.code || "").trim()];
-  if (!name) return json({ ok: false, error: "Unknown invite code." }, 403);
+  const code = String(input.code || "").trim();
+  let name = code ? invites[code] : undefined;
+  if (code && !name) return json({ ok: false, error: "Unknown invite code. Check it, or leave it empty." }, 403);
+  if (!name) {
+    if (env.OPEN_SUBMISSIONS !== "true") return json({ ok: false, error: "An invite code is needed to send links." }, 403);
+    const given = cleanName(input.name);
+    if (!given) return json({ ok: false, error: "Add your name so the reviewer knows who sent it." }, 400);
+    if (env.TURNSTILE_SECRET) {
+      const ok = await verifyTurnstile(input.turnstile, env.TURNSTILE_SECRET, request.headers.get("cf-connecting-ip"));
+      if (!ok) return json({ ok: false, error: "The robot check didn't pass. Try sending again." }, 403);
+    }
+    name = `${given} (website)`;
+  }
   const url = cleanUrl(input.url);
   if (!url) return json({ ok: false, error: "That doesn't look like a link." }, 400);
   const note = cleanNote(input.note);
+  const perspectives = cleanPerspectives(input.perspectives);
 
   const res = await fetch(
     `https://api.github.com/repos/${env.REPO}/issues/${env.INBOX_ISSUE}/comments`,
@@ -93,7 +134,7 @@ async function suggest(request, env) {
         "user-agent": "knowledge-collections-worker",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ body: commentBody(url, name, note) }),
+      body: JSON.stringify({ body: commentBody(url, name, note, perspectives) }),
     },
   );
   if (!res.ok) return json({ ok: false, error: `GitHub said ${res.status}` }, 502);
@@ -128,10 +169,11 @@ m.textContent=j.ok?j.message:j.error;if(j.ok){f.url.value='';f.note.value=''}});
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
+    ORIGIN = env.ALLOWED_ORIGIN || "*";
     if (request.method === "OPTIONS") {
       return new Response(null, {
         headers: {
-          "access-control-allow-origin": "*",
+          "access-control-allow-origin": ORIGIN,
           "access-control-allow-methods": "POST, GET, OPTIONS",
           "access-control-allow-headers": "content-type",
         },

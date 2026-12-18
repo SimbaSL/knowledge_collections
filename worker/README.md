@@ -30,6 +30,22 @@ Free on Cloudflare's Workers free plan (100,000 requests/day).
 (e.g. `python -c "import secrets;print(secrets.token_urlsafe(6))"`). To add or revoke someone, run
 `npx wrangler secret put INVITES` again with the new list. Each person can suggest at most 10 links a day.
 
+## Website submissions (Better Human Knowledge site)
+The public website's "Add knowledge" form posts to this same Worker. Two modes:
+
+- **Invite codes only** (default): visitors type their invite code in the form.
+- **Open submissions**: anyone can send a link with just their name. Turn it on in `wrangler.toml`
+  (`OPEN_SUBMISSIONS = "true"`) and redeploy. Every link still waits for your `/approve`.
+
+For open submissions, add a free Cloudflare **Turnstile** widget so bots can't flood your inbox:
+Cloudflare dashboard → Turnstile → Add widget (domain: your site, e.g. `simbasl.github.io`). Then
+`npx wrangler secret put TURNSTILE_SECRET` (the secret key) and put the *site* key in `config.yaml` under
+`site.turnstile_site_key`. Optionally set `ALLOWED_ORIGIN = "https://simbasl.github.io"` so only your
+site can call the Worker from a browser.
+
+Finally put the Worker's URL plus `/suggest` in `config.yaml` → `site.submit_endpoint`, e.g.
+`https://save-to-knowledge.<you>.workers.dev/suggest`, and push. The site picks it up on its next build.
+
 ## Test
 ```bash
 npm test

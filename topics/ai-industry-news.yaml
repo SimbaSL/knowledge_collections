@@ -1,5 +1,6 @@
 # Example: research and industry news from websites, blogs and X.
 name: AI industry news
+perspectives: [learning]
 keywords: [LLM, AI agents, foundation model, OpenAI, Anthropic, Google DeepMind]
 sources: [rss, news, web_search, x]
 feeds:                   # rss: blogs and news sites you trust
