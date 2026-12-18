@@ -41,8 +41,8 @@ def _site_config() -> dict:
     return dict((raw or {}).get("site") or {})
 
 
-def build(out_dir: Path | None = None) -> Path:
-    out_dir = out_dir or SITE_DIR / "data"
+def graph_data() -> dict:
+    """Everything the website and the MCP servers need: nodes (perspectives, notes, wiki pages) and links."""
     cfg = _site_config()
     nodes, links, ids = [], [], {}
 
@@ -97,6 +97,12 @@ def build(out_dir: Path | None = None) -> Path:
         "nodes": nodes,
         "links": unique,
     }
+    return data
+
+
+def build(out_dir: Path | None = None) -> Path:
+    out_dir = out_dir or SITE_DIR / "data"
+    data = graph_data()
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "graph.json"
     out.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

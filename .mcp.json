@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "better-human-knowledge": {
+      "command": "python",
+      "args": ["-m", "kcbot", "mcp"]
+    }
+  }
+}

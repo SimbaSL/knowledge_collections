@@ -11,19 +11,23 @@ and the bot that grows it.
   (after GitHub Pages is switched on: `https://simbasl.github.io/knowledge_collections/`).
 - **Read it as files:** start at [`INDEX.md`](INDEX.md) (one line per source) or [`wiki/index.md`](wiki/index.md)
   (compiled concept and entity pages).
+- **Use it from any AI assistant (MCP):** search, read and suggest through MCP, remotely
+  (`https://save-to-knowledge.<you>.workers.dev/mcp`) or locally (`python -m kcbot mcp`).
+  See [docs/mcp.md](docs/mcp.md).
 - **Open it in Obsidian:** clone the repo and open the folder as a vault, see [docs/obsidian.md](docs/obsidian.md).
 - **Use it from Claude Code:** see [docs/claude-global-rule.md](docs/claude-global-rule.md).
 
 ## Contribute
 
-There are three ways to add knowledge. All three end up in the same review queue, and nothing is
-published until the maintainer approves it.
+There are three ways to add knowledge, and AI assistants can add links too over MCP. Everything ends up
+in the same review queue, and nothing is published until the maintainer approves it.
 
 | | Who it's for | How |
 |---|---|---|
 | **1. The website** | Everyone. No account needed | Open the site, press **Add knowledge**, paste a link, say what you learned and pick which part of life it helps. |
 | **2. iPhone share sheet** | People who find things on their phone | Install the "Save to knowledge" Shortcut, then in any app tap **Share → Save to knowledge**. See [docs/iphone-shortcut.md](docs/iphone-shortcut.md) (maintainer) and [docs/share-with-others.md](docs/share-with-others.md) (friends with an invite code). |
 | **3. GitHub** | People comfortable with GitHub | Comment `/suggest https://...` with a note on the [Inbox issue](https://github.com/SimbaSL/knowledge_collections/issues/1), or open a pull request with a full note. See [CONTRIBUTING.md](CONTRIBUTING.md). |
+| **AI assistants (MCP)** | Anyone using Claude or another MCP client | Ask the assistant to "suggest this link to Better Human Knowledge"; it calls `suggest_link`. See [docs/mcp.md](docs/mcp.md). |
 
 ## How the knowledge is organised
 

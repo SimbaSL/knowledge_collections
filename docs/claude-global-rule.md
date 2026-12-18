@@ -1,5 +1,8 @@
 # Make every Claude Code project check the collection
 
+Easiest: connect the MCP server instead (see [mcp.md](mcp.md)); then no clone or rule is needed beyond
+"search better-human-knowledge before starting". The clone-based setup below still works.
+
 ## 1. Keep a local clone
 ```bash
 git clone https://github.com/SimbaSL/knowledge_collections.git ~/knowledge_collections

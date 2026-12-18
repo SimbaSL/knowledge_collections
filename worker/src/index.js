@@ -16,6 +16,8 @@
 //   TURNSTILE_SECRET  optional Cloudflare Turnstile secret; when set, open submissions must pass it
 //   ALLOWED_ORIGIN    optional, e.g. "https://simbasl.github.io" (default "*")
 
+import { handleMcp } from "./mcp.js";
+
 const MAX_URL = 2000;
 const MAX_NOTE = 1000;
 
@@ -98,29 +100,28 @@ function json(data, status = 200) {
   });
 }
 
-async function suggest(request, env) {
-  let input;
-  try {
-    input = await readInput(request);
-  } catch {
-    return json({ ok: false, error: "Send JSON or a form with url, note and code." }, 400);
-  }
+// Shared by the web form (/suggest) and the MCP tool (/mcp). Returns {status, data}.
+// channel "web": invite code, or (OPEN_SUBMISSIONS) a name plus Turnstile when TURNSTILE_SECRET is set.
+// channel "mcp": AI agents can't solve Turnstile, so a name alone is accepted only with MCP_OPEN_SUBMISSIONS.
+export async function submit(input, env, { channel = "web", ip = "" } = {}) {
+  const fail = (status, error) => ({ status, data: { ok: false, error } });
   const invites = parseInvites(env.INVITES);
   const code = String(input.code || "").trim();
   let name = code ? invites[code] : undefined;
-  if (code && !name) return json({ ok: false, error: "Unknown invite code. Check it, or leave it empty." }, 403);
+  if (code && !name) return fail(403, "Unknown invite code. Check it, or leave it empty.");
   if (!name) {
-    if (env.OPEN_SUBMISSIONS !== "true") return json({ ok: false, error: "An invite code is needed to send links." }, 403);
+    const open = channel === "mcp" ? env.MCP_OPEN_SUBMISSIONS === "true" : env.OPEN_SUBMISSIONS === "true";
+    if (!open) return fail(403, "An invite code is needed to send links.");
     const given = cleanName(input.name);
-    if (!given) return json({ ok: false, error: "Add your name so the reviewer knows who sent it." }, 400);
-    if (env.TURNSTILE_SECRET) {
-      const ok = await verifyTurnstile(input.turnstile, env.TURNSTILE_SECRET, request.headers.get("cf-connecting-ip"));
-      if (!ok) return json({ ok: false, error: "The robot check didn't pass. Try sending again." }, 403);
+    if (!given) return fail(400, "Add your name so the reviewer knows who sent it.");
+    if (channel === "web" && env.TURNSTILE_SECRET) {
+      const ok = await verifyTurnstile(input.turnstile, env.TURNSTILE_SECRET, ip);
+      if (!ok) return fail(403, "The robot check didn't pass. Try sending again.");
     }
-    name = `${given} (website)`;
+    name = `${given} (${channel === "mcp" ? "AI assistant" : "website"})`;
   }
   const url = cleanUrl(input.url);
-  if (!url) return json({ ok: false, error: "That doesn't look like a link." }, 400);
+  if (!url) return fail(400, "That doesn't look like a link.");
   const note = cleanNote(input.note);
   const perspectives = cleanPerspectives(input.perspectives);
 
@@ -137,8 +138,20 @@ async function suggest(request, env) {
       body: JSON.stringify({ body: commentBody(url, name, note, perspectives) }),
     },
   );
-  if (!res.ok) return json({ ok: false, error: `GitHub said ${res.status}` }, 502);
-  return json({ ok: true, message: `Thanks ${name}! Sent for review.` });
+  if (!res.ok) return fail(502, `GitHub said ${res.status}`);
+  return { status: 200, data: { ok: true, message: `Thanks ${name}! Sent for review.` } };
+}
+
+async function suggest(request, env) {
+  let input;
+  try {
+    input = await readInput(request);
+  } catch {
+    return json({ ok: false, error: "Send JSON or a form with url, note and code." }, 400);
+  }
+  const channel = input.via === "mcp" ? "mcp" : "web";
+  const { status, data } = await submit(input, env, { channel, ip: request.headers.get("cf-connecting-ip") || "" });
+  return json(data, status);
 }
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -175,11 +188,12 @@ export default {
         headers: {
           "access-control-allow-origin": ORIGIN,
           "access-control-allow-methods": "POST, GET, OPTIONS",
-          "access-control-allow-headers": "content-type",
+          "access-control-allow-headers": "content-type, mcp-protocol-version, mcp-session-id, authorization",
         },
       });
     }
     if (request.method === "POST" && pathname === "/suggest") return suggest(request, env);
+    if (pathname === "/mcp") return handleMcp(request, env, submit);
     if (request.method === "GET" && pathname === "/") {
       return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8" } });
     }

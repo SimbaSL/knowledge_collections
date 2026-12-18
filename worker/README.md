@@ -46,6 +46,11 @@ site can call the Worker from a browser.
 Finally put the Worker's URL plus `/suggest` in `config.yaml` → `site.submit_endpoint`, e.g.
 `https://save-to-knowledge.<you>.workers.dev/suggest`, and push. The site picks it up on its next build.
 
+## MCP endpoint
+The same Worker serves a remote MCP server at `/mcp` for AI assistants (search, read, suggest).
+It reads `GRAPH_URL` (the website's `data/graph.json`), so publish the website first. Suggestions over MCP
+need an invite code unless `MCP_OPEN_SUBMISSIONS = "true"`. Details: [docs/mcp.md](../docs/mcp.md).
+
 ## Test
 ```bash
 npm test

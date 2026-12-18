@@ -195,6 +195,8 @@ def main(argv: list[str] | None = None) -> None:
     wi.add_argument("notes", nargs="+")
     wsub.add_parser("index", help="rebuild wiki/index.md")
     sub.add_parser("site", help="build the website data (site/data/graph.json)")
+    mp = sub.add_parser("mcp", help="run the MCP server over stdio (for Claude Code and other MCP clients)")
+    mp.add_argument("--data", help="read a published graph.json URL instead of this clone")
     sub.add_parser("budget", help="show today's Claude API spend")
     sub.add_parser("reindex", help="rebuild INDEX.md from the notes")
     sub.add_parser("validate", help="check every note has the required frontmatter")
@@ -224,6 +226,10 @@ def main(argv: list[str] | None = None) -> None:
                 compile_wiki(Path(n).resolve())
         else:
             print(wiki.rebuild_index())
+    elif args.cmd == "mcp":
+        from .mcp_server import main as mcp_main
+
+        mcp_main(args.data)
     elif args.cmd == "site":
         from . import site
         print(site.build())
